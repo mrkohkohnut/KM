@@ -698,10 +698,9 @@ KM_INTERNAL = os.environ.get("KM_INTERNAL_URL", "http://km:8080")
 OFFICE_TYPES = {"word": {"docx", "doc", "odt", "rtf", "txt"}, "cell": {"xlsx", "xls", "ods", "csv"},
                 "slide": {"pptx", "ppt", "odp"}, "pdf": {"pdf"}}
 EDITABLE = {"docx", "xlsx", "pptx"}  # other formats open read-only
-VM_TYPES = {"iso", "img", "ova", "ovf", "vmdk", "vdi", "vhd", "vhdx", "qcow2", "vmx", "nvram", "mf", "zip", "7z", "gz", "xz"}
 KINDS = {"doc": ("Documentation", OFFICE_TYPES["word"] | OFFICE_TYPES["cell"] | OFFICE_TYPES["pdf"], "docx"),
          "slides": ("Slides", OFFICE_TYPES["slide"] | OFFICE_TYPES["pdf"], "pptx"),
-         "vms": ("VMs", VM_TYPES, None)}  # disk images and installers: download only, no versions
+         "vms": ("VMs", None, None)}  # any file (a VM folder has .vmx, .vmsd, .log, ...): download only, no versions
 
 
 def office_origin():
@@ -778,7 +777,7 @@ def add_documents(fid, kind):
     for f in request.files.getlist("file"):
         if not f.filename:
             continue
-        if ext(f.filename) not in allowed:
+        if allowed and ext(f.filename) not in allowed:
             refused.append(f.filename)
             continue
         url = store(f.filename, f.save, folder_name(fid), KINDS[kind][0])
@@ -798,7 +797,7 @@ def sync_vms(fid, folder):
     where = UPLOADS / safe_name(folder) / "VMs"
     d = db()
     known = {r["url"]: r["id"] for r in d.execute("SELECT id, url FROM documents WHERE folder_id=? AND kind='vms'", (fid,))}
-    files = {url_for_file(p): p for p in where.glob("*") if p.is_file() and ext(p.name) in VM_TYPES} if where.is_dir() else {}
+    files = {url_for_file(p): p for p in where.glob("*") if p.is_file() and not p.name.startswith(".")} if where.is_dir() else {}
     for url, p in files.items():
         if url not in known:
             add_document(d, fid, "vms", p.name, url, p.stat().st_size, "PC1")

@@ -184,13 +184,15 @@ assert post(f"/document/{report}/delete").status_code == 403
 post("/who", name="admin", pin="1234")
 assert c.post(f"/folder/{dfid}/documents/vms", data={"file": (io.BytesIO(b"iso"), "kali.iso")}).status_code == 302
 assert c.post(f"/folder/{dfid}/documents/vms", data={"blank": "1"}).status_code == 302  # no blank VM
-vm = sqlite3.connect(km.DB_PATH).execute("SELECT id, url FROM documents WHERE kind='vms'").fetchall()
-assert len(vm) == 1 and "/VMs/kali.iso" in vm[0][1], vm
+assert c.post(f"/folder/{dfid}/documents/vms", data={"file": (io.BytesIO(b"x"), "switch.vmsd")},
+              headers={"X-Requested-With": "fetch"}).json == {"added": 1, "refused": []}  # any file of a VM folder
+vm = sqlite3.connect(km.DB_PATH).execute("SELECT id, url FROM documents WHERE kind='vms' ORDER BY id").fetchall()
+assert len(vm) == 2 and "/VMs/kali.iso" in vm[0][1], vm
 assert c.get(f"/document/{vm[0][0]}").headers["Location"].endswith(f"/document/{vm[0][0]}/download")
 vmdir = km.upload_path(vm[0][1]).parent
 (vmdir / "win10.ova").write_bytes(b"ova"); (vmdir / "notes.txt").write_text("x")
 page = c.get(f"/folder/{dfid}/vms").data.decode()
-assert "win10.ova" in page and "kali.iso" in page and "notes.txt" not in page  # copied-in images are listed
+assert "win10.ova" in page and "kali.iso" in page and "notes.txt" in page  # everything copied in is listed
 (vmdir / "win10.ova").unlink()
 assert "win10.ova" not in c.get(f"/folder/{dfid}/vms").data.decode()  # and dropped when deleted on PC1
 post(f"/document/{vm[0][0]}/delete")

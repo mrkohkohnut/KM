@@ -15,7 +15,7 @@
         </form>
         {% endif %}
         <form method="post" action="{{ url_for('add_documents', fid=folder.id, kind=kind) }}" enctype="multipart/form-data" class="upload-form">
-          <label class="button">{{ icon('upload') }}Upload<input type="file" name="file" multiple accept="{{ '.' ~ allowed|sort|join(',.') }}" hidden></label>
+          <label class="button">{{ icon('upload') }}Upload<input type="file" name="file" multiple {% if allowed %}accept="{{ '.' ~ allowed|sort|join(',.') }}"{% endif %} hidden></label>
         </form>
       </div>
       {% endif %}

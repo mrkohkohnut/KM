@@ -54,8 +54,8 @@ document.querySelectorAll('.drawio-sheets').forEach(setupSheets);
 // Documentation and Slides: picking files uploads them straight away; files can also be dropped on the card.
 // Uploads (file picker or drop) go up with a progress bar: VM images can be many GB.
 function upload(card, url, files) {
-  const fd = new FormData();
-  files.forEach(f => fd.append('file', f, f.name));
+  // One request per file: each file is saved as soon as it arrives, PC1 never has to hold the whole batch at once,
+  // and one failed file doesn't lose the others.
   const total = files.reduce((n, f) => n + f.size, 0), gb = n => (n / 1024 ** 3).toFixed(n < 1024 ** 3 ? 2 : 1);
   const bar = document.createElement('div');
   bar.className = 'uploading';
@@ -65,21 +65,50 @@ function upload(card, url, files) {
   const text = bar.querySelector('span'), progress = bar.querySelector('progress');
   const leave = e => e.preventDefault();
   window.addEventListener('beforeunload', leave);  // closing the tab would stop the upload
-  const xhr = new XMLHttpRequest();
-  xhr.upload.onprogress = e => {
-    const pct = Math.round(100 * e.loaded / (e.total || total));
+  const failed = [];
+  let done = 0, i = 0, denied = false;
+  const show = (loaded, what) => {
+    const pct = Math.round(100 * (done + loaded) / (total || 1));
     progress.value = pct;
-    text.textContent = total > 50 * 1024 ** 2 ? `Uploading ${gb(e.loaded)} of ${gb(e.total || total)} GB (${pct}%)` : `Uploading (${pct}%)`;
+    const of = files.length > 1 ? `file ${i + 1} of ${files.length}, ` : '';
+    text.textContent = `${what} ${of}` + (total > 50 * 1024 ** 2 ? `${gb(done + loaded)} of ${gb(total)} GB (${pct}%)` : `${pct}%`);
   };
-  xhr.upload.onload = () => { text.textContent = 'Saving on PC1'; };
-  xhr.onloadend = () => {
-    window.removeEventListener('beforeunload', leave);
-    if (xhr.status !== 200) alert(xhr.status === 403 ? 'You don\'t have edit rights for this folder.' : 'Uploading failed (' + (xhr.status || 'connection lost') + ').');
-    location.reload();
+  const next = () => {
+    if (i === files.length) {
+      window.removeEventListener('beforeunload', leave);
+      if (denied) alert('You don\'t have edit rights for this folder.');
+      else if (failed.length) alert('Not uploaded: ' + failed.join(', '));
+      return location.reload();
+    }
+    const f = files[i], fd = new FormData(), xhr = new XMLHttpRequest();
+    fd.append('file', f, f.name);
+    xhr.upload.onprogress = e => show(e.loaded, 'Uploading');
+    xhr.upload.onload = () => { show(f.size, 'Saving on PC1:'); text.textContent = `Saving ${f.name} on PC1` + (files.length > 1 ? ` (file ${i + 1} of ${files.length})` : ''); };
+    xhr.onloadend = () => {
+      if (xhr.status === 403) denied = true;
+      if (xhr.status !== 200) failed.push(f.name + ' (' + (xhr.status || 'connection lost') + ')');
+      done += f.size; i++;
+      next();
+    };
+    xhr.open('POST', url);
+    xhr.setRequestHeader('X-Requested-With', 'fetch');
+    xhr.send(fd);
   };
-  xhr.open('POST', url);
-  xhr.setRequestHeader('X-Requested-With', 'fetch');
-  xhr.send(fd);
+  next();
+}
+// A dropped folder arrives as one unreadable entry: read the files inside it (and its subfolders) instead.
+async function droppedFiles(dt) {
+  const entries = [...dt.items].map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) return [...dt.files];
+  const out = [];
+  const walk = async entry => {
+    if (entry.isFile) return out.push(await new Promise((ok, no) => entry.file(ok, no)));
+    const reader = entry.createReader();
+    for (let batch; (batch = await new Promise((ok, no) => reader.readEntries(ok, no))).length;)
+      for (const e of batch) await walk(e);
+  };
+  for (const e of entries) await walk(e);
+  return out;
 }
 document.querySelectorAll('.upload-form input[type=file]').forEach(input => input.addEventListener('change', () => {
   const card = input.closest('[data-upload]');
@@ -93,12 +122,12 @@ document.querySelectorAll('.docs[data-upload], #resources[data-upload]').forEach
     card.classList.add('dragging');
   });
   card.addEventListener('dragleave', e => { if (!card.contains(e.relatedTarget)) card.classList.remove('dragging'); });
-  card.addEventListener('drop', e => {
-    const files = [...(e.dataTransfer?.files || [])];
-    if (!files.length) return;
+  card.addEventListener('drop', async e => {
+    if (!e.dataTransfer?.files.length) return;
     e.preventDefault();
     card.classList.remove('dragging');
-    upload(card, card.dataset.upload, files);
+    const files = await droppedFiles(e.dataTransfer);
+    if (files.length) upload(card, card.dataset.upload, files);
   });
 });
 
