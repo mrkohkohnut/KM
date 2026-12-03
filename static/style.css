@@ -333,6 +333,20 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .newvm[hidden] { display: none; }
 .newvm input { flex: 1; min-width: 0; }
 .vmfolder .upload-form { display: contents; }
+.vmdesc { display: block; font-size: 14px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logins { display: flex; flex-direction: column; gap: 4px; margin: 0 8px 8px 36px; }
+.login { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--raised); }
+.login .rowicon { margin-right: 8px; }
+.cred { display: flex; flex-direction: column; min-width: 120px; margin-left: 8px; }
+.cred:first-of-type { margin-left: 0; }
+.cred small { font-size: 12px; }
+.docs .cred code { font-size: 14px; background: none; padding: 0; }
+.vmedit { display: flex; flex-direction: column; gap: 12px; margin: 0 8px 12px 36px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.vmedit[hidden] { display: none; }
+.vmedit label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.vmedit fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.vmedit legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 4px; }
+.loginrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
 .docmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 8px; color: var(--ink); border-radius: var(--r-ctl); }
 .docmain:hover { text-decoration: none; background: var(--raised); }
 .docmain .rowtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -620,3 +634,4 @@ main.gate:has(.pick) { max-width: 560px; }
   .grouphead small { order: 3; flex-basis: 100%; }
   .addpeople input[name=names] { flex: 1 1 160px; }
 }
+.iconbtn.copied { color: var(--accent); }

@@ -225,6 +225,18 @@ assert (vmdir / "Firewall" / "fw.iso").exists() and not (vmdir / "fw.iso").exist
 assert c.get(f"/document/{fw}/download").data == b"fw"
 c.post(f"/document/{fw}/move", data={"vm": ""}, headers={"X-Requested-With": "fetch"})
 assert (vmdir / "fw.iso").exists() and not (vmdir / "Firewall" / "fw.iso").exists()
+# rename a VM folder and give it a description and logins; the files (and their links) move with it
+c.post(f"/folder/{dfid}/vm/Switch/edit", data={"name": "Core switch", "description": "IOS 15.2 core switch",
+                                                "user": ["admin", ""], "password": ["cisco123", ""]})
+assert not (vmdir / "Switch").exists() and (vmdir / "Core switch" / "switch.ovf").exists()
+page = c.get(f"/folder/{dfid}/vms").data.decode()
+assert 'id="vm-Core switch"' in page and "IOS 15.2 core switch" in page and 'data-copy="cisco123"' in page and "1 login" in page
+sw = sqlite3.connect(km.DB_PATH).execute("SELECT id FROM documents WHERE name='switch.ovf'").fetchone()[0]
+assert c.get(f"/document/{sw}/download").status_code == 200 and c.get(f"/folder/{dfid}/vm/Core switch.ova").status_code == 200
+assert "switch.ovf" in page and ".km-vm.json" not in page  # the notes file isn't listed
+c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Firewall"})  # taken: refused
+assert (vmdir / "Core switch").exists()
+c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Switch", "description": "", "user": [], "password": []})
 post(f"/folder/{dfid}/vm/Switch/delete")
 assert not (vmdir / "Switch").exists() and "switch.ovf" not in c.get(f"/folder/{dfid}/vms").data.decode()
 

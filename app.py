@@ -829,6 +829,16 @@ def vm_of(url):
     return parts[2] if len(parts) == 4 else ""
 
 
+VM_NOTES = ".km-vm.json"  # in each VM folder: its description and logins (hidden, so not listed as a file)
+
+
+def vm_notes(where):
+    try:
+        return json.loads((where / VM_NOTES).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 def vm_groups(docs, folder=None):
     """VMs as the lab sees them: one entry per VM folder (empty ones too, given the folder's name), and one per
     loose file such as an ISO."""
@@ -839,7 +849,9 @@ def vm_groups(docs, folder=None):
     for d in docs:
         groups.setdefault(vm_of(d["url"]) or "\0" + str(d["id"]), []).append(d)
     return sorted(({"vm": "" if k.startswith("\0") else k, "files": fs, "size": sum(f["size"] or 0 for f in fs),
-                    "ovf": any(ext(f["name"]) == "ovf" for f in fs)} for k, fs in groups.items()),
+                    "ovf": any(ext(f["name"]) == "ovf" for f in fs),
+                    **({"notes": vm_notes(vm_dir(folder, k))} if folder and not k.startswith("\0") else {})}
+                   for k, fs in groups.items()),
                   key=lambda g: (not g["vm"], (g["vm"] or g["files"][0]["name"]).lower()))  # folders first
 
 
@@ -906,6 +918,35 @@ def vm_move(did):
     if request.headers.get("X-Requested-With") == "fetch":
         return {"ok": 1}
     return redirect(url_for("folder_section", fid=d["folder_id"], section="vms"))
+
+
+@app.post("/folder/<int:fid>/vm/<vm>/edit")
+def vm_edit(fid, vm):
+    """Rename a VM folder and set its description and logins (shown to everyone who opens VMs)."""
+    require_edit(fid)
+    folder = get_or_404("SELECT name FROM folders WHERE id=?", fid)["name"]
+    where = vm_dir(folder, vm)
+    if not where.is_dir():
+        abort(404)
+    logins = [{"user": u.strip(), "password": p.strip()}
+              for u, p in zip(request.form.getlist("user"), request.form.getlist("password")) if u.strip() or p.strip()]
+    (where / VM_NOTES).write_text(json.dumps({"description": request.form.get("description", "").strip()[:500],
+                                              "logins": logins[:20]}, indent=1))
+    name = safe_name(request.form.get("name", ""), "") or where.name
+    if name != where.name:
+        dest = vm_dir(folder, name)
+        if dest.exists() and dest.resolve() != where.resolve():
+            flash(f"There is already a folder called {name}.")
+            return redirect(url_for("folder_section", fid=fid, section="vms") + f"#vm-{where.name}")
+        moved = [(r["id"], dest / upload_path(r["url"]).name)
+                 for r in db().execute("SELECT id, url FROM documents WHERE folder_id=? AND kind='vms'", (fid,)).fetchall()
+                 if vm_of(r["url"]) == where.name]
+        os.rename(where, dest)  # a change of case only also works on Windows
+        for did, p in moved:
+            db().execute("UPDATE documents SET url=? WHERE id=?", (url_for_file(p), did))
+            db().execute("UPDATE document_versions SET url=? WHERE document_id=?", (url_for_file(p), did))
+        db().commit()
+    return redirect(url_for("folder_section", fid=fid, section="vms") + f"#vm-{name}")
 
 
 @app.post("/folder/<int:fid>/vm/<vm>/delete")

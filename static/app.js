@@ -170,6 +170,40 @@ document.querySelectorAll('.vmfolder[data-vm]').forEach(folder => {
     if (files.length) upload(card, card.dataset.upload, files, folder.dataset.vm);
   });
 });
+// VM folders: edit panel (rename, description, logins), and logins that can be shown and copied.
+document.querySelectorAll('[data-editvm]').forEach(btn => btn.addEventListener('click', e => {
+  e.preventDefault();  // a button in a <summary> would also open and close the folder
+  const folder = btn.closest('.vmfolder'), form = folder.querySelector('.vmedit');
+  folder.open = true;
+  form.hidden = !form.hidden;
+  if (!form.hidden) form.querySelector('input').focus();
+  form.querySelector('[data-cancel]').onclick = () => { form.hidden = true; form.reset(); };
+  form.querySelector('[data-addlogin]').onclick = add => {
+    const row = add.target.closest('fieldset').querySelector('.loginrow:last-of-type'), copy = row.cloneNode(true);
+    copy.querySelectorAll('input').forEach(i => { i.value = ''; });
+    row.after(copy);
+    copy.querySelector('input').focus();
+  };
+}));
+document.querySelectorAll('[data-reveal]').forEach(btn => btn.addEventListener('click', () => {
+  const code = btn.closest('.login').querySelector('.secret'), shown = btn.classList.toggle('on');
+  code.textContent = shown ? code.dataset.secret : '•'.repeat(8);
+  btn.title = btn.ariaLabel = shown ? 'Hide password' : 'Show password';
+}));
+document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', () => {
+  // navigator.clipboard needs https; KM runs on plain http over the LAN, so copy through a selected text box
+  const box = document.createElement('textarea');
+  box.value = btn.dataset.copy;
+  box.style.position = 'fixed'; box.style.opacity = '0';
+  document.body.append(box);
+  box.select();
+  document.execCommand('copy');
+  box.remove();
+  const title = btn.title;
+  btn.title = 'Copied';
+  btn.classList.add('copied');
+  setTimeout(() => { btn.title = title; btn.classList.remove('copied'); }, 1200);
+}));
 document.querySelectorAll('[data-newvm]').forEach(btn => btn.addEventListener('click', () => {
   const form = btn.closest('.docs').querySelector('.newvm');
   form.hidden = false;

@@ -35,18 +35,50 @@
           <span class="docmain">
             <span class="rowicon">{{ icon('folder') }}</span>
             <span class="rowtext"><span class="rowtitle">{{ g.vm }}</span>
-              <small>{% if g.files %}{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }} · {{ g.size|filesize }}{% else %}Empty{% endif %}</small></span>
+              {% if g.notes.description %}<span class="vmdesc">{{ g.notes.description }}</span>{% endif %}
+              <small>{% if g.files %}{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }} · {{ g.size|filesize }}{% else %}Empty{% endif %}{% if g.notes.logins %} · {{ g.notes.logins|length }} login{{ '' if g.notes.logins|length == 1 else 's' }}{% endif %}</small></span>
           </span>
           {% if g.ovf %}<a class="button" href="{{ url_for('vm_ova', fid=folder.id, vm=g.vm) }}" title="Downloads {{ g.vm }}.ova; open it and VMware imports the VM">{{ icon('download') }}Open in VMware</a>{% endif %}
           {% if edit %}
           <form method="post" action="{{ url_for('add_documents', fid=folder.id, kind='vms') }}" enctype="multipart/form-data" class="upload-form" data-vm="{{ g.vm }}">
             <label class="iconbtn" title="Upload files into {{ g.vm }}" aria-label="Upload files into {{ g.vm }}">{{ icon('upload') }}<input type="file" name="file" multiple hidden></label>
           </form>
+          <button type="button" class="iconbtn" data-editvm title="Rename, description and logins" aria-label="Edit {{ g.vm }}">{{ icon('pencil') }}</button>
           <form method="post" action="{{ url_for('vm_delete', fid=folder.id, vm=g.vm) }}" data-confirm="Delete the folder {{ g.vm }}{{ ' and its ' ~ g.files|length ~ ' files' if g.files }}? {{ 'They are' if g.files else 'It is' }} deleted from PC1 too.">
             <button class="iconbtn danger" title="Delete folder {{ g.vm }}" aria-label="Delete folder {{ g.vm }}">{{ icon('trash') }}</button>
           </form>
           {% endif %}
         </summary>
+        {% if edit %}
+        <form method="post" action="{{ url_for('vm_edit', fid=folder.id, vm=g.vm) }}" class="vmedit" hidden>
+          <label>Name<input name="name" value="{{ g.vm }}" required maxlength="100"></label>
+          <label>Description<textarea name="description" rows="2" maxlength="500" placeholder="What this VM is, e.g. Core switch, IOS 15.2">{{ g.notes.description }}</textarea></label>
+          <fieldset>
+            <legend>Logins</legend>
+            {% for l in (g.notes.logins or []) + [{}] %}
+            <div class="loginrow"><input name="user" value="{{ l.user }}" placeholder="Username" aria-label="Username"><input name="password" value="{{ l.password }}" placeholder="Password" aria-label="Password"></div>
+            {% endfor %}
+            <button type="button" class="plain" data-addlogin>{{ icon('plus') }}Add login</button>
+          </fieldset>
+          <div class="inline"><button>Save</button><button type="button" class="plain" data-cancel>Cancel</button></div>
+        </form>
+        {% endif %}
+        {% if g.notes.logins %}
+        <div class="logins">
+          {% for l in g.notes.logins %}
+          <div class="login">
+            <span class="rowicon">{{ icon('lock') }}</span>
+            <span class="cred"><small>Username</small><code>{{ l.user or '—' }}</code></span>
+            {% if l.user %}<button type="button" class="iconbtn" data-copy="{{ l.user }}" title="Copy username" aria-label="Copy username">{{ icon('copy') }}</button>{% endif %}
+            <span class="cred"><small>Password</small><code class="secret" data-secret="{{ l.password }}">{{ '•' * 8 if l.password else '—' }}</code></span>
+            {% if l.password %}
+            <button type="button" class="iconbtn" data-reveal title="Show password" aria-label="Show password">{{ icon('eye') }}</button>
+            <button type="button" class="iconbtn" data-copy="{{ l.password }}" title="Copy password" aria-label="Copy password">{{ icon('copy') }}</button>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
         <div class="vmfiles">
           {% for d in g.files %}{{ filerow(d, true) }}{% else %}
           <p class="note">{{ 'Drop files here, or drag files from the list onto this folder.' if edit else 'No files yet.' }}</p>
