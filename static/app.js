@@ -80,10 +80,10 @@ function upload(card, url, files, into) {
       else if (failed.length) alert('Not uploaded: ' + failed.join(', '));
       return location.reload();
     }
-    const f = files[i], fd = new FormData(), xhr = new XMLHttpRequest();
-    fd.append('file', f, f.name);
+    const f = files[i], xhr = new XMLHttpRequest();
     const vm = into ?? (f.vmFolder || (f.webkitRelativePath || '').split('/').slice(0, -1)[0]);  // the VM folder it goes in
-    if (vm) fd.append('vm', vm);
+    // the file itself is the request body (no form around it): PC1 saves it as it reads it, without an extra copy
+    const query = new URLSearchParams({ name: f.name, ...(vm ? { vm } : {}) });
     xhr.upload.onprogress = e => show(e.loaded, 'Uploading');
     xhr.upload.onload = () => { show(f.size, 'Saving on PC1:'); text.textContent = `Saving ${f.name} on PC1` + (files.length > 1 ? ` (file ${i + 1} of ${files.length})` : ''); };
     xhr.onloadend = () => {
@@ -92,9 +92,10 @@ function upload(card, url, files, into) {
       done += f.size; i++;
       next();
     };
-    xhr.open('POST', url);
+    xhr.open('POST', url + (url.includes('?') ? '&' : '?') + query);
     xhr.setRequestHeader('X-Requested-With', 'fetch');
-    xhr.send(fd);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.send(f);
   };
   next();
 }

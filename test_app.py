@@ -237,6 +237,14 @@ assert "switch.ovf" in page and ".km-vm.json" not in page  # the notes file isn'
 c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Firewall"})  # taken: refused
 assert (vmdir / "Core switch").exists()
 c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Switch", "description": "", "user": [], "password": []})
+# the page sends each file as the raw body (?name=&vm=): saved straight into place, under a hidden name until whole
+r = c.post(f"/folder/{dfid}/documents/vms?name=disk%201.vmdk&vm=Raw", data=b"R" * 5000,
+           headers={"X-Requested-With": "fetch", "Content-Type": "application/octet-stream"})
+assert r.json == {"added": 1, "refused": []} and (vmdir / "Raw" / "disk 1.vmdk").read_bytes() == b"R" * 5000
+assert not list((vmdir / "Raw").glob(".part-*"))
+r = c.post(f"/folder/{dfid}/resources?name=notes.pdf", data=b"%PDF", headers={"X-Requested-With": "fetch", "Content-Type": "application/octet-stream"})
+assert r.status_code == 200 and "notes.pdf" in c.get(f"/folder/{dfid}").data.decode()
+post(f"/folder/{dfid}/vm/Raw/delete")
 # a VMware folder (.vmx): the whole folder as <vm>.tar, network settings and all; nothing to download in an empty one
 (vmdir / "Win10").mkdir()
 for n, data in (("Win10.vmx", b'ethernet0.connectionType = "custom"'), ("Win10.vmdk", b"V" * 700), ("Win10.nvram", b"N")):

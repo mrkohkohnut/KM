@@ -23,6 +23,7 @@ from pathlib import Path
 
 from flask import (Flask, abort, flash, g, redirect, render_template, request,
                    send_from_directory, session, url_for)
+from werkzeug.datastructures import FileStorage
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE = Path(__file__).resolve().parent
@@ -667,6 +668,27 @@ def url_for_file(path):
     return "/uploads/" + urllib.parse.quote(path.relative_to(UPLOADS).as_posix())
 
 
+def uploaded_files():
+    """The files of an upload. The page sends each file as the raw request body (?name=...), which is saved straight
+    from the request: a multipart form would first be copied whole into a temporary file, and for a VM disk of many
+    GB that extra copy is what makes PC1 crawl. Plain forms (no JavaScript) still send multipart."""
+    if request.mimetype == "application/octet-stream":
+        return [FileStorage(request.stream, request.args.get("name", "file"))]
+    return request.files.getlist("file")
+
+
+def save_whole(f):
+    """write(path) for store(): save under a hidden name first, so a file still being written isn't listed."""
+    def write(path):
+        part = path.with_name(".part-" + path.name)
+        try:
+            f.save(part, buffer_size=1024 * 1024)
+            os.replace(part, path)
+        finally:
+            part.unlink(missing_ok=True)
+    return write
+
+
 def store(filename, write, folder=None, section="Other"):
     """Save a file as <files>/<Folder>/<Section>/<name> (name kept, " (2)" added if taken); write(path) does the
     writing. folder is a folder's name (None: _General). Returns the file's URL."""
@@ -775,22 +797,22 @@ def add_documents(fid, kind):
         url = store(name, lambda p: shutil.copyfile(src, p), folder_name(fid), KINDS[kind][0])
         add_document(db(), fid, kind, name, url, src.stat().st_size, g.user["name"])
         added = 1
-    for f in request.files.getlist("file"):
+    for f in uploaded_files():
         if not f.filename:
             continue
         if allowed and ext(f.filename) not in allowed:
             refused.append(f.filename)
             continue
-        vm = kind == "vms" and safe_name(request.form.get("vm", ""), "")
+        vm = kind == "vms" and safe_name(request.values.get("vm", ""), "")
         if vm:  # a file of a VM folder: kept as VMs/<vm>/<name>, replacing the old one (the .ovf names its files)
             path = vm_dir(folder_name(fid), vm) / safe_name(Path(f.filename).name)
             path.parent.mkdir(parents=True, exist_ok=True)
-            f.save(path)
+            save_whole(f)(path)
             url = url_for_file(path)
             db().execute("DELETE FROM document_versions WHERE document_id IN (SELECT id FROM documents WHERE url=?)", (url,))
             db().execute("DELETE FROM documents WHERE url=?", (url,))
         else:
-            url = store(f.filename, f.save, folder_name(fid), KINDS[kind][0])
+            url = store(f.filename, save_whole(f), folder_name(fid), KINDS[kind][0])
         add_document(db(), fid, kind, Path(f.filename).name, url, upload_path(url).stat().st_size, g.user["name"])
         added += 1
     db().commit()
@@ -1097,9 +1119,9 @@ def add_resources(fid):
     """Upload files (any type) or add a link (title + URL)."""
     get_or_404("SELECT id FROM folders WHERE id=?", fid)
     require_edit(fid)
-    for f in request.files.getlist("file"):
+    for f in uploaded_files():
         if f.filename:
-            url = store(f.filename, f.save, folder_name(fid), "Resources")
+            url = store(f.filename, save_whole(f), folder_name(fid), "Resources")
             add_resource(db(), fid, "file", f.filename, url, upload_path(url).stat().st_size, g.user["name"])
     link = request.form.get("url", "").strip()
     if link:
