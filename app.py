@@ -1270,8 +1270,15 @@ def rename_old_usernames(c):
             c.execute(f"UPDATE {table} SET {col}=? WHERE {col}=?", (new, old))
 
 
+def file_links_without_emoji(c):
+    """File links used to start with a paperclip emoji; they carry class="file" instead and the icon comes from CSS."""
+    for table in ("pages", "reflections"):
+        c.execute(f"""UPDATE {table} SET html=replace(html, '">📎 ', '" class="file">') WHERE html LIKE '%">📎 %'""")
+
+
 with connect() as _c:
     rename_old_usernames(_c)
+    file_links_without_emoji(_c)
     move_old_files(_c)
     resources_from_overviews(_c)
     reorganise_files(_c)

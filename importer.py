@@ -102,7 +102,7 @@ class Importer:
 
     def file_block(self, path, folder, section):
         url, ext = self.url(path, folder, section), path.suffix.lower()
-        block = f'<p><a href="{url}">📎 {esc(path.name)}</a> <small>{size(path.stat().st_size)}</small></p>'
+        block = f'<p><a href="{url}" class="file">{esc(path.name)}</a> <small>{size(path.stat().st_size)}</small></p>'
         if ext in km.IMAGES:
             block += f'<p><img src="{url}" alt="{esc(path.stem)}"></p>'
         elif ext in AUDIO:

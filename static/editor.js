@@ -168,7 +168,7 @@ function htmlToBlocks(html) {
     } else {
       const links = el.querySelectorAll('a'), text = el.textContent.trim();
       const only = links.length === 1 && !el.querySelector('img, audio') ? links[0] : null;
-      if (only && /^📎/.test(only.textContent.trim()) && text.startsWith(only.textContent.trim())) {
+      if (only && (only.classList.contains('file') || /^📎/.test(only.textContent.trim())) && text.startsWith(only.textContent.trim())) {
         const name = only.textContent.replace('📎', '').trim();
         add('attaches', {file: fileData(only.getAttribute('href'), name, sizeBytes(el.querySelector('small')?.textContent)), title: name});
       } else if (only && /^↗/.test(text) && text === only.textContent.trim()) {
@@ -207,7 +207,7 @@ const RENDER = {
   pagelink: d => `<p><a href="${esc(d.url)}">↗ ${esc(d.title)}</a></p>`,
   attaches: d => {
     const f = d.file, name = d.title || f.name;
-    return `<p><a href="${esc(f.url)}">📎 ${esc(name)}</a>${f.size ? ` <small>${sizeText(f.size)}</small>` : ''}</p>`
+    return `<p><a href="${esc(f.url)}" class="file">${esc(name)}</a>${f.size ? ` <small>${sizeText(f.size)}</small>` : ''}</p>`
       + (AUDIO.test(f.url) ? `<p><audio controls preload="none" src="${esc(f.url)}"></audio></p>` : '');
   },
 };

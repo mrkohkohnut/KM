@@ -1,6 +1,6 @@
 {# Small line icons in the style of SF Symbols. Usage: {{ icon('doc') }} #}
 {% macro icon(name) -%}
-<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 {%- if name == 'folder' -%}<path d="M2.5 7A2.5 2.5 0 0 1 5 4.5h4.2l2.1 2.3H19A2.5 2.5 0 0 1 21.5 9.3v8.2A2.5 2.5 0 0 1 19 20H5a2.5 2.5 0 0 1-2.5-2.5z" fill="currentColor" stroke="none"/><path d="M2.5 9.5h19" stroke="#fff" stroke-opacity=".35"/>
 {%- elif name == 'doc' -%}<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>
 {%- elif name == 'info' -%}<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>
