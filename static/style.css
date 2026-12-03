@@ -313,14 +313,26 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .doclist { margin: 4px 0; }
 .docrow { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--line); }
 .docrow:last-child { border-bottom: 0; }
-.vmfolder { border-bottom: 1px solid var(--line); }
+.vmfolder { border-bottom: 1px solid var(--line); border-radius: var(--r-ctl); transition: background .15s var(--ease), box-shadow .15s var(--ease); }
 .vmfolder:last-child { border-bottom: 0; }
-.vmfolder > summary { list-style: none; cursor: pointer; border-bottom: 0; }
+.vmfolder > summary { list-style: none; cursor: pointer; border-bottom: 0; padding-left: 4px; }
 .vmfolder > summary::-webkit-details-marker { display: none; }
 .vmfolder > summary .button { margin-right: 4px; }
-.vmfiles { display: flex; flex-direction: column; padding: 0 8px 12px 52px; }
-.vmfiles a { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; color: var(--ink); }
-.vmfiles small { color: var(--muted); }
+.vmfolder .twisty { display: flex; color: var(--faint); transition: transform .15s var(--ease); }
+.vmfolder .twisty .ic { width: 12px; height: 12px; }
+.vmfolder[open] > summary .twisty { transform: rotate(90deg); }
+.vmfolder.dropping { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent); }
+.vmfiles { padding: 0 0 8px 28px; }
+.vmfiles .docrow { border-bottom: 0; }
+.vmfiles .docmain { padding: 8px; }
+.vmfiles > .note { margin: 0 8px 8px; }
+.vmfile .grip { display: flex; padding: 0 2px; color: var(--faint); cursor: grab; opacity: 0; transition: opacity .15s var(--ease); }
+.vmfile:hover .grip, .vmfile:focus-within .grip { opacity: 1; }
+.vmfile.moving { opacity: .4; }
+.newvm { display: flex; align-items: center; gap: 8px; padding: 8px; margin: 4px 0; border-radius: var(--r-ctl); background: var(--raised); }
+.newvm[hidden] { display: none; }
+.newvm input { flex: 1; min-width: 0; }
+.vmfolder .upload-form { display: contents; }
 .docmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 8px; color: var(--ink); border-radius: var(--r-ctl); }
 .docmain:hover { text-decoration: none; background: var(--raised); }
 .docmain .rowtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

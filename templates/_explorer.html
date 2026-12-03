@@ -11,10 +11,10 @@
         <a href="{{ url_for('folder', fid=f.id) }}" class="leaf" {% if here and current == 'folder' %}aria-current="page"{% endif %}><span class="ic-info">{{ icon('info') }}</span><span class="grow">Overview</span></a>
         {% for kind, label in (('doc', 'Documentation'), ('slides', 'Slides'), ('vms', 'VMs')) %}
         <details class="tree-group" data-key="f{{ f.id }}-{{ kind }}" {% if here and (f[kind] or current == 'section:' ~ kind or current.startswith('doc:')) %}open{% endif %}>
-          <summary {% if here and current == 'section:' ~ kind %}aria-current="page"{% endif %}><span class="twisty">{{ icon('chev') }}</span><a href="{{ url_for('folder_section', fid=f.id, section=kind) }}" class="grow">{{ label }}</a><small>{{ (f[kind]|vm_groups if kind == 'vms' else f[kind])|length }}</small></summary>
+          <summary {% if here and current == 'section:' ~ kind %}aria-current="page"{% endif %}><span class="twisty">{{ icon('chev') }}</span><a href="{{ url_for('folder_section', fid=f.id, section=kind) }}" class="grow">{{ label }}</a><small>{{ (f[kind]|vm_groups(f.name) if kind == 'vms' else f[kind])|length }}</small></summary>
           <div class="tree-children">
             {% if kind == 'vms' %}
-            {% for g in f.vms|vm_groups %}
+            {% for g in f.vms|vm_groups(f.name) %}
             <a href="{{ url_for('folder_section', fid=f.id, section='vms') ~ '#vm-' ~ g.vm if g.vm else url_for('document_download', did=g.files[0].id) }}" class="leaf" title="{{ g.vm or g.files[0].name }}">
               <span class="ic-vms">{{ icon('folder' if g.vm else 'disc') }}</span><span class="grow">{{ g.vm or g.files[0].name }}</span></a>
             {% else %}<span class="leaf empty">No VMs yet</span>{% endfor %}

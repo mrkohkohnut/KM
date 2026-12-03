@@ -1,0 +1,63 @@
+{# The VMs list: VM folders (open to see their files) and loose files such as ISOs. Editors can make folders, drop
+   files from the PC onto a folder to upload them into it, and drag files between folders. Uses folder, docs, icon. #}
+{% set edit = can_edit(folder.id) %}
+{% macro filerow(d, inside) %}
+      <div class="docrow vmfile" {% if edit %}draggable="true" data-move="{{ url_for('vm_move', did=d.id) }}"{% endif %}>
+        {% if edit %}<span class="grip" title="Drag onto a folder">{{ icon('grip') }}</span>{% endif %}
+        <a class="docmain" href="{{ url_for('document_download', did=d.id) }}" title="Download {{ d.name }}" draggable="false">
+          {% if not inside %}<span class="rowicon">{{ icon('disc') }}</span>{% endif %}
+          <span class="rowtext"><span class="rowtitle">{{ d.name }}</span>
+            <small>{{ d.size|filesize }} · added {{ d.updated_at|when }} by {{ d.updated_by }}</small></span>
+        </a>
+        <a class="iconbtn" href="{{ url_for('document_download', did=d.id) }}" title="Download {{ d.name }}" aria-label="Download {{ d.name }}" draggable="false">{{ icon('download') }}</a>
+        {% if edit %}
+        <form method="post" action="{{ url_for('document_delete', did=d.id) }}" data-confirm="Delete {{ d.name }}? The file is deleted from PC1 too.">
+          <button class="iconbtn danger" title="Delete {{ d.name }}" aria-label="Delete {{ d.name }}">{{ icon('trash') }}</button>
+        </form>
+        {% endif %}
+      </div>
+{% endmacro %}
+    {% if edit %}
+    <form method="post" action="{{ url_for('vm_new', fid=folder.id) }}" class="newvm" hidden>
+      <span class="rowicon">{{ icon('folder') }}</span>
+      <input name="name" placeholder="Folder name, e.g. Switch" required maxlength="100" aria-label="New folder name">
+      <button>Create</button><button type="button" class="plain" data-cancel>Cancel</button>
+    </form>
+    {% endif %}
+    {% set groups = docs|vm_groups(folder.name) %}
+    {% if groups %}
+    <div class="doclist">
+      {% for g in groups %}
+      {% if g.vm %}
+      <details class="vmfolder" id="vm-{{ g.vm }}" {% if edit %}data-vm="{{ g.vm }}"{% endif %} {% if not g.files %}open{% endif %}>
+        <summary class="docrow">
+          <span class="twisty">{{ icon('chev') }}</span>
+          <span class="docmain">
+            <span class="rowicon">{{ icon('folder') }}</span>
+            <span class="rowtext"><span class="rowtitle">{{ g.vm }}</span>
+              <small>{% if g.files %}{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }} · {{ g.size|filesize }}{% else %}Empty{% endif %}</small></span>
+          </span>
+          {% if g.ovf %}<a class="button" href="{{ url_for('vm_ova', fid=folder.id, vm=g.vm) }}" title="Downloads {{ g.vm }}.ova; open it and VMware imports the VM">{{ icon('download') }}Open in VMware</a>{% endif %}
+          {% if edit %}
+          <form method="post" action="{{ url_for('add_documents', fid=folder.id, kind='vms') }}" enctype="multipart/form-data" class="upload-form" data-vm="{{ g.vm }}">
+            <label class="iconbtn" title="Upload files into {{ g.vm }}" aria-label="Upload files into {{ g.vm }}">{{ icon('upload') }}<input type="file" name="file" multiple hidden></label>
+          </form>
+          <form method="post" action="{{ url_for('vm_delete', fid=folder.id, vm=g.vm) }}" data-confirm="Delete the folder {{ g.vm }}{{ ' and its ' ~ g.files|length ~ ' files' if g.files }}? {{ 'They are' if g.files else 'It is' }} deleted from PC1 too.">
+            <button class="iconbtn danger" title="Delete folder {{ g.vm }}" aria-label="Delete folder {{ g.vm }}">{{ icon('trash') }}</button>
+          </form>
+          {% endif %}
+        </summary>
+        <div class="vmfiles">
+          {% for d in g.files %}{{ filerow(d, true) }}{% else %}
+          <p class="note">{{ 'Drop files here, or drag files from the list onto this folder.' if edit else 'No files yet.' }}</p>
+          {% endfor %}
+        </div>
+      </details>
+      {% else %}{{ filerow(g.files[0], false) }}{% endif %}
+      {% endfor %}
+    </div>
+    {% elif not edit %}<p class="note">Nothing here yet.</p>{% endif %}
+    {% if edit %}
+    <div class="filedrop"><b>Drop files or a whole folder here</b> to add them. Drop onto a folder to put them in it, and drag files onto a folder to move them.</div>
+    {% endif %}
+    <p class="note"><b>Open in VMware</b> appears on folders with an .ovf: it downloads the VM as one .ova, and opening that imports it into VMware. Big files upload faster if you copy them on PC1 straight into <code>C:\km\files\{{ folder.name }}\VMs</code> (a subfolder there is a folder here).</p>

@@ -829,15 +829,18 @@ def vm_of(url):
     return parts[2] if len(parts) == 4 else ""
 
 
-def vm_groups(docs):
-    """VMs files as the lab sees them: one entry per VM folder, and one per loose file."""
+def vm_groups(docs, folder=None):
+    """VMs as the lab sees them: one entry per VM folder (empty ones too, given the folder's name), and one per
+    loose file such as an ISO."""
     groups = {}
+    if folder:
+        where = UPLOADS / safe_name(folder) / "VMs"
+        groups = {p.name: [] for p in where.iterdir() if p.is_dir() and not p.name.startswith(".")} if where.is_dir() else {}
     for d in docs:
-        key = vm_of(d["url"]) or "\0" + str(d["id"])
-        groups.setdefault(key, []).append(d)
-    return sorted(({"vm": vm_of(fs[0]["url"]), "files": fs, "size": sum(f["size"] or 0 for f in fs),
-                    "ovf": any(ext(f["name"]) == "ovf" for f in fs)} for fs in groups.values()),
-                  key=lambda g: (g["vm"] or g["files"][0]["name"]).lower())
+        groups.setdefault(vm_of(d["url"]) or "\0" + str(d["id"]), []).append(d)
+    return sorted(({"vm": "" if k.startswith("\0") else k, "files": fs, "size": sum(f["size"] or 0 for f in fs),
+                    "ovf": any(ext(f["name"]) == "ovf" for f in fs)} for k, fs in groups.items()),
+                  key=lambda g: (not g["vm"], (g["vm"] or g["files"][0]["name"]).lower()))  # folders first
 
 
 app.jinja_env.filters["vm_groups"] = vm_groups
@@ -870,6 +873,39 @@ def vm_ova(fid, vm):
     return app.response_class(stream(), mimetype="application/octet-stream", headers={
         "Content-Length": str(size),
         "Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(safe_name(vm))}.ova"})
+
+
+@app.post("/folder/<int:fid>/vm-folders")
+def vm_new(fid):
+    require_edit(fid)
+    vm = safe_name(request.form.get("name", ""), "")
+    if vm:
+        vm_dir(get_or_404("SELECT name FROM folders WHERE id=?", fid)["name"], vm).mkdir(parents=True, exist_ok=True)
+    return redirect(url_for("folder_section", fid=fid, section="vms") + (f"#vm-{vm}" if vm else ""))
+
+
+@app.post("/document/<int:did>/move")
+def vm_move(did):
+    """Move a VMs file into a VM folder (vm=name) or out of it (vm empty). A file of the same name there is replaced."""
+    d = get_document(did)
+    require_edit(d["folder_id"])
+    if d["kind"] != "vms":
+        abort(400)
+    vm = safe_name(request.form.get("vm", ""), "")
+    where = vm_dir(d["folder"], vm) if vm else UPLOADS / safe_name(d["folder"]) / "VMs"
+    src, dest = upload_path(d["url"]), where / safe_name(d["name"])
+    if src != dest:
+        where.mkdir(parents=True, exist_ok=True)
+        os.replace(src, dest)
+        url = url_for_file(dest)
+        db().execute("DELETE FROM document_versions WHERE document_id IN (SELECT id FROM documents WHERE url=? AND id<>?)", (url, did))
+        db().execute("DELETE FROM documents WHERE url=? AND id<>?", (url, did))
+        db().execute("UPDATE documents SET url=? WHERE id=?", (url, did))
+        db().execute("UPDATE document_versions SET url=? WHERE document_id=?", (url, did))
+        db().commit()
+    if request.headers.get("X-Requested-With") == "fetch":
+        return {"ok": 1}
+    return redirect(url_for("folder_section", fid=d["folder_id"], section="vms"))
 
 
 @app.post("/folder/<int:fid>/vm/<vm>/delete")

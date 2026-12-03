@@ -207,7 +207,7 @@ assert c.post(f"/folder/{dfid}/documents/vms", data={"file": (io.BytesIO(b"D" * 
               headers={"X-Requested-With": "fetch"}).status_code == 200  # re-upload replaces, no "(2)"
 assert (vmdir / "Switch" / "switch-disk1.vmdk").read_bytes() == b"D" * 10 and not list((vmdir / "Switch").glob("*(2)*"))
 page = c.get(f"/folder/{dfid}/vms").data.decode()
-assert page.count("switch-disk1.vmdk") == 1 and "Open in VMware" in page and 'id="vm-Switch"' in page
+assert page.count(">switch-disk1.vmdk<") == 1 and "Open in VMware" in page and 'id="vm-Switch"' in page
 r = c.get(f"/folder/{dfid}/vm/Switch.ova")
 import tarfile as tf
 body = r.get_data()
@@ -216,6 +216,15 @@ t = tf.open(fileobj=io.BytesIO(body))
 assert t.getnames() == ["switch.ovf", "switch.mf", "switch-disk1.vmdk"] and t.extractfile("switch-disk1.vmdk").read() == b"D" * 10
 (vmdir / "Router").mkdir(); (vmdir / "Router" / "router.ovf").write_bytes(b"<x/>")
 assert "router.ovf" in c.get(f"/folder/{dfid}/vms").data.decode()  # VM folders copied in on PC1 are listed
+post(f"/folder/{dfid}/vm-folders", name="Firewall")
+assert (vmdir / "Firewall").is_dir() and 'id="vm-Firewall"' in c.get(f"/folder/{dfid}/vms").data.decode()  # empty folder shown
+iso = c.post(f"/folder/{dfid}/documents/vms", data={"file": (io.BytesIO(b"fw"), "fw.iso")}, headers={"X-Requested-With": "fetch"})
+fw = sqlite3.connect(km.DB_PATH).execute("SELECT id FROM documents WHERE name='fw.iso'").fetchone()[0]
+assert c.post(f"/document/{fw}/move", data={"vm": "Firewall"}, headers={"X-Requested-With": "fetch"}).json == {"ok": 1}
+assert (vmdir / "Firewall" / "fw.iso").exists() and not (vmdir / "fw.iso").exists()
+assert c.get(f"/document/{fw}/download").data == b"fw"
+c.post(f"/document/{fw}/move", data={"vm": ""}, headers={"X-Requested-With": "fetch"})
+assert (vmdir / "fw.iso").exists() and not (vmdir / "Firewall" / "fw.iso").exists()
 post(f"/folder/{dfid}/vm/Switch/delete")
 assert not (vmdir / "Switch").exists() and "switch.ovf" not in c.get(f"/folder/{dfid}/vms").data.decode()
 

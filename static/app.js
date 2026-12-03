@@ -53,7 +53,7 @@ document.querySelectorAll('.drawio-sheets').forEach(setupSheets);
 
 // Documentation and Slides: picking files uploads them straight away; files can also be dropped on the card.
 // Uploads (file picker or drop) go up with a progress bar: VM images can be many GB.
-function upload(card, url, files) {
+function upload(card, url, files, into) {
   // One request per file: each file is saved as soon as it arrives, PC1 never has to hold the whole batch at once,
   // and one failed file doesn't lose the others.
   const total = files.reduce((n, f) => n + f.size, 0), gb = n => (n / 1024 ** 3).toFixed(n < 1024 ** 3 ? 2 : 1);
@@ -82,7 +82,7 @@ function upload(card, url, files) {
     }
     const f = files[i], fd = new FormData(), xhr = new XMLHttpRequest();
     fd.append('file', f, f.name);
-    const vm = f.vmFolder || (f.webkitRelativePath || '').split('/').slice(0, -1)[0];  // the VM folder it came from
+    const vm = into ?? (f.vmFolder || (f.webkitRelativePath || '').split('/').slice(0, -1)[0]);  // the VM folder it goes in
     if (vm) fd.append('vm', vm);
     xhr.upload.onprogress = e => show(e.loaded, 'Uploading');
     xhr.upload.onload = () => { show(f.size, 'Saving on PC1:'); text.textContent = `Saving ${f.name} on PC1` + (files.length > 1 ? ` (file ${i + 1} of ${files.length})` : ''); };
@@ -120,16 +120,81 @@ async function droppedFiles(dt) {
 document.querySelectorAll('.upload-form input[type=file]').forEach(input => input.addEventListener('change', () => {
   const card = input.closest('[data-upload]');
   if (!input.files.length) return;
-  card ? upload(card, card.dataset.upload, [...input.files]) : input.form.submit();
+  card ? upload(card, card.dataset.upload, [...input.files], input.form.dataset.vm) : input.form.submit();
+}));
+// VMs: files in the list can be dragged onto a folder (or out of one, onto the list), and files from the PC
+// dropped onto a folder are uploaded into it.
+const MOVE = 'text/x-km-move';
+let moving = null;
+document.querySelectorAll('.vmfile[data-move]').forEach(row => {
+  row.addEventListener('dragstart', e => {
+    moving = row;
+    e.dataTransfer.setData(MOVE, row.dataset.move);
+    e.dataTransfer.effectAllowed = 'move';
+    row.classList.add('moving');
+  });
+  row.addEventListener('dragend', () => { row.classList.remove('moving'); moving = null; });
+});
+function moveTo(url, vm) {
+  const fd = new FormData();
+  fd.append('vm', vm);
+  fetch(url, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } })
+    .then(r => { if (!r.ok) alert('Moving failed (' + r.status + ').'); location.reload(); });
+}
+document.querySelectorAll('.vmfolder[data-vm]').forEach(folder => {
+  let opener;
+  folder.addEventListener('dragover', e => {
+    const types = e.dataTransfer.types;
+    if (!types.includes('Files') && !types.includes(MOVE)) return;
+    if (moving && folder.contains(moving)) return;  // already in this folder
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = types.includes(MOVE) ? 'move' : 'copy';
+    folder.classList.add('dropping');
+    folder.closest('.docs').classList.remove('dragging');
+    opener ??= setTimeout(() => { folder.open = true; }, 600);  // hovering opens it, like Explorer
+  });
+  folder.addEventListener('dragleave', e => {
+    if (folder.contains(e.relatedTarget)) return;
+    folder.classList.remove('dropping');
+    clearTimeout(opener); opener = null;
+  });
+  folder.addEventListener('drop', async e => {
+    e.preventDefault();
+    e.stopPropagation();
+    folder.classList.remove('dropping');
+    clearTimeout(opener); opener = null;
+    const card = folder.closest('[data-upload]');
+    if (e.dataTransfer.types.includes(MOVE)) return moveTo(e.dataTransfer.getData(MOVE), folder.dataset.vm);
+    const files = await droppedFiles(e.dataTransfer);
+    if (files.length) upload(card, card.dataset.upload, files, folder.dataset.vm);
+  });
+});
+document.querySelectorAll('[data-newvm]').forEach(btn => btn.addEventListener('click', () => {
+  const form = btn.closest('.docs').querySelector('.newvm');
+  form.hidden = false;
+  form.querySelector('input').focus();
+  form.querySelector('[data-cancel]').onclick = () => { form.hidden = true; form.reset(); };
+  form.onkeydown = e => { if (e.key === 'Escape') { form.hidden = true; form.reset(); } };
 }));
 document.querySelectorAll('.docs[data-upload], #resources[data-upload]').forEach(card => {
   card.addEventListener('dragover', e => {
+    if (e.dataTransfer.types.includes(MOVE)) {  // out of a folder, onto the list itself
+      if (!moving?.closest('.vmfolder')) return;
+      e.preventDefault();
+      return card.classList.add('dragging');
+    }
     if (!e.dataTransfer.types.includes('Files')) return;
     e.preventDefault();
     card.classList.add('dragging');
   });
   card.addEventListener('dragleave', e => { if (!card.contains(e.relatedTarget)) card.classList.remove('dragging'); });
   card.addEventListener('drop', async e => {
+    if (e.dataTransfer?.types.includes(MOVE)) {
+      e.preventDefault();
+      card.classList.remove('dragging');
+      return moveTo(e.dataTransfer.getData(MOVE), '');
+    }
     if (!e.dataTransfer?.files.length) return;
     e.preventDefault();
     card.classList.remove('dragging');
