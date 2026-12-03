@@ -36,7 +36,7 @@ assert [(l["kind"], l["label"]) for l in links] == [("file", "a.pdf"), ("web", "
 post("/admin/perm", folder_id="1", subject="batch:0521")  # whole batch edits Module 1
 post("/admin/perm", folder_id="2", subject="0521-sam")      # only sam edits Module 2
 
-assert b"0521-nic" in c.get("/who").data and b"Group 0521" in c.get("/who").data  # name list by group
+assert b"0521-nic" in c.get("/who").data and b"0521" in c.get("/who").data  # name list by group
 
 # trainee: no PIN needed
 assert post("/who", name="0521-nic").status_code == 302
@@ -306,7 +306,7 @@ page = c.get("/who").data.decode()
 assert 'value="0521-nic"' in page and "Admin sign-in" in page and page.count('name="pin"') == 1
 # admin: remove a person, remove a group, add/change/remove admins
 post("/who", name="admin", pin="1234")
-assert "Group Alpha" in c.get("/admin").data.decode()
+assert ">Alpha<" in c.get("/admin").data.decode()
 post("/admin/batch", batch="Gone", names="Ann, Bo")
 post("/admin/perm", folder_id="1", subject="batch:gone"); post("/admin/perm", folder_id="1", subject="gone-bo")
 post("/admin/user/gone-ann/delete")

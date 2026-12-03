@@ -1134,7 +1134,7 @@ def admin_batch():
                         (username, raw.strip().title() if raw.strip().islower() else raw.strip(), batch))  # "wei ming" -> "Wei Ming"
         (added if cur.rowcount else skipped).append(username)
     d.commit()
-    flash(f"Group {group_label(batch)}: added {', '.join(added) or 'nobody'}."
+    flash(f"{group_label(batch)}: added {', '.join(added) or 'nobody'}."
           + (f" Already there: {', '.join(skipped)}." if skipped else ""))
     return redirect(url_for("admin") + f"#group-{batch}")
 

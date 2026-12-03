@@ -29,7 +29,7 @@
   {% set people = members.get(b.id, []) %}
   <div class="groupblock" id="group-{{ b.id }}">
     <div class="grouphead">
-      <h3 class="grow">Group {{ b.id|group }}</h3>
+      <h3 class="grow">{{ b.id|group }}</h3>
       <small>{{ people|length }} {{ 'person' if people|length == 1 else 'people' }} · usernames {{ b.id }}-name · created {{ b.created_at|when }}</small>
       <form method="post" action="{{ url_for('admin_group_delete', gid=b.id) }}"
             data-confirm="Remove group {{ b.id|group }} and its {{ people|length }} name{{ 's' if people|length != 1 }} from the sign-in list? What they wrote keeps their names.">
@@ -72,7 +72,7 @@
         {% for s in perms.get(f.id, []) %}
         <form method="post" action="/admin/perm" class="chip">
           <input type="hidden" name="folder_id" value="{{ f.id }}"><input type="hidden" name="subject" value="{{ s }}"><input type="hidden" name="action" value="revoke">
-          {{ 'Group ' ~ s[6:]|group if s.startswith('batch:') else s }}<button title="Remove" aria-label="Remove {{ s }} from {{ f.name }}">×</button>
+          {{ s[6:]|group if s.startswith('batch:') else s }}<button title="Remove" aria-label="Remove {{ s }} from {{ f.name }}">×</button>
         </form>
         {% else %}<small>Admins only</small>{% endfor %}
       </td>
@@ -81,7 +81,7 @@
           <input type="hidden" name="folder_id" value="{{ f.id }}">
           <select name="subject" required aria-label="Group or person for {{ f.name }}">
             <option value="">Group or person</option>
-            <optgroup label="Whole group">{% for b in batches %}<option value="batch:{{ b.id }}">Group {{ b.id|group }}</option>{% endfor %}</optgroup>
+            <optgroup label="Whole group">{% for b in batches %}<option value="batch:{{ b.id }}">{{ b.id|group }}</option>{% endfor %}</optgroup>
             <optgroup label="One person">{% for u in users %}<option>{{ u.name }}</option>{% endfor %}</optgroup>
           </select>
           <button class="plain">Give rights</button>

@@ -8,7 +8,7 @@
   <form method="post" class="pick">
     {% for b, people in groups %}
     <details class="pick-group" {% if loop.first or people|selectattr('name', 'equalto', current)|list %}open{% endif %}>
-      <summary><span class="twisty">{{ icon('chev') }}</span>{{ 'Group ' ~ b|group if b else 'No group' }}<small>{{ people|length }}</small></summary>
+      <summary><span class="twisty">{{ icon('chev') }}</span>{{ b|group if b else 'No group' }}<small>{{ people|length }}</small></summary>
       <div class="pick-grid">
         {% for u in people %}
         <button name="name" value="{{ u.name }}" class="pick-name" title="{{ u.name }}"{% if u.name == current %} aria-current="true"{% endif %}>

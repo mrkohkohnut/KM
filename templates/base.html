@@ -26,7 +26,7 @@
   </div>
   <a class="me" href="/who" title="Switch user">
     <span class="avatar" aria-hidden="true">{{ (g.user.display_name or g.user.name)[:1]|upper }}</span>
-    <span class="me-text"><b>{{ g.user.display_name or g.user.name }}</b><small>{{ 'Admin' if is_admin() else ('Group ' ~ g.user.batch_id|group if g.user.batch_id else 'Signed in') }}</small></span>
+    <span class="me-text"><b>{{ g.user.display_name or g.user.name }}</b><small>{{ 'Admin' if is_admin() else (g.user.batch_id|group if g.user.batch_id else 'Signed in') }}</small></span>
     {{ icon('swap') }}
   </a>
 </aside>
