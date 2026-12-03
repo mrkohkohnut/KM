@@ -1,21 +1,44 @@
 {% extends "base.html" %}{% block title %}Who's using this PC?{% endblock %}{% block layout %}gate{% endblock %}
 {% block body %}
+{% set current = g.user.name if g.user else '' %}
 <div class="card signin">
   <h1>Who's using this PC?</h1>
-  <p class="sub">Your name goes on everything you write. Admins also enter their PIN.</p>
-  <form method="post" class="stack">
-    <label>Name
-      <select name="name" required autofocus>
-        <option value="">Choose your name</option>
-        {% for b, group in groups %}
-        <optgroup label="{{ 'Group ' ~ b|upper if b else 'Admins' }}">
-          {% for u in group %}<option value="{{ u.name }}" {% if g.user and g.user.name == u.name %}selected{% endif %}>{{ u.name }}</option>{% endfor %}
-        </optgroup>
+  <p class="sub">Pick your name. It goes on everything you add or change.</p>
+  {% if groups %}
+  <form method="post" class="pick">
+    {% for b, people in groups %}
+    <details class="pick-group" {% if loop.first or people|selectattr('name', 'equalto', current)|list %}open{% endif %}>
+      <summary><span class="twisty">{{ icon('chev') }}</span>{{ 'Group ' ~ b|group if b else 'No group' }}<small>{{ people|length }}</small></summary>
+      <div class="pick-grid">
+        {% for u in people %}
+        <button name="name" value="{{ u.name }}" class="pick-name"{% if u.name == current %} aria-current="true"{% endif %}>
+          <span class="avatar" aria-hidden="true">{{ (u.display_name or u.name)[:1]|upper }}</span>
+          <span class="pick-text"><b>{{ u.display_name or u.name }}</b><small>{{ u.name }}</small></span>
+        </button>
         {% endfor %}
-      </select>
-    </label>
-    <label>PIN <small>Admins only</small><input name="pin" type="password" autocomplete="off"></label>
-    <button class="wide">Continue</button>
+      </div>
+    </details>
+    {% endfor %}
   </form>
+  {% else %}
+  <p class="emptystate">No trainee names yet. An admin adds groups under Admin.</p>
+  {% endif %}
+  <details class="admin-signin" {% if not groups or request.method == 'POST' or (g.user and g.user.is_admin) %}open{% endif %}>
+    <summary>{{ icon('lock') }}<span class="grow">Admin sign-in</span><span class="twisty">{{ icon('chev') }}</span></summary>
+    <form method="post" class="stack">
+      {% if admins|length == 1 %}
+      <input type="hidden" name="name" value="{{ admins[0].name }}">
+      {% else %}
+      <label>Admin
+        <select name="name" required>
+          {% for a in admins %}<option{% if a.name == current %} selected{% endif %}>{{ a.name }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <label>PIN{% if admins|length == 1 %} <small>for {{ admins[0].name }}</small>{% endif %}
+        <input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+      <button class="wide">Sign in as admin</button>
+    </form>
+  </details>
 </div>
 {% endblock %}

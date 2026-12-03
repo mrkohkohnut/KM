@@ -95,3 +95,14 @@ document.addEventListener('click', e => {
   if (document.body.classList.contains('nav-open') && !e.target.closest('#sidebar, .navtoggle')) setNav(false);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') setNav(false); });
+
+// Admin: show the usernames a group form will create (same rules as the server: group-name, letters and digits).
+document.querySelectorAll('form[data-usernames]').forEach(form => {
+  const out = form.querySelector('.preview'), hint = out.textContent;
+  const update = () => {
+    const group = form.elements.batch.value.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '');
+    const names = form.elements.names.value.split(/[,\n]/).map(n => n.toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean);
+    out.textContent = group && names.length ? 'Creates ' + names.map(n => `${group}-${n}`).join(', ') : hint;
+  };
+  form.addEventListener('input', update);
+});

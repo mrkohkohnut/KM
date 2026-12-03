@@ -2,10 +2,10 @@
 {% block body %}
 <div class="card signin">
   <h1>Set up KM</h1>
-  <p class="sub">Create the first admin. Admins enter this PIN when they switch into admin mode.</p>
+  <p class="sub">Create the first admin. Admins sign in with this PIN; trainees just pick their name.</p>
   <form method="post" class="stack">
-    <label>Admin name <input name="name" required autofocus></label>
-    <label>PIN <small>At least 4 characters</small><input name="pin" type="password" minlength="4" required></label>
+    <label>Admin name <input name="name" required autofocus autocomplete="off"></label>
+    <label>PIN <small>at least 4 characters</small><input name="pin" type="password" minlength="4" required autocomplete="new-password"></label>
     <button class="wide">Create admin</button>
   </form>
 </div>

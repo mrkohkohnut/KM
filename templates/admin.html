@@ -1,65 +1,127 @@
-{% extends "base.html" %}{% block title %}Admin{% endblock %}{% block layout %}inspector{% endblock %}
+{% extends "base.html" %}{% block title %}Admin{% endblock %}{% block layout %}page{% endblock %}
 {% block body %}
-<div class="center">
-  <h1 class="large">Admin</h1>
-  <section class="card" id="perms">
-    <h2 class="cardtitle">Edit rights</h2>
-    <p class="sub">Everyone can read every folder. Admins can edit all of them. Give a whole group or one person edit rights to a folder here.</p>
-    <table>
-      <thead><tr><th scope="col">Folder</th><th scope="col">Can edit</th><th scope="col"><span class="sr">Give edit rights</span></th></tr></thead>
-      <tbody>
-      {% for f in folders %}
-      <tr>
-        <td><span class="dot" style="--tint: {{ spine(f.id) }}"></span>{{ f.name }}</td>
-        <td>
-          {% for s in perms.get(f.id, []) %}
-          <form method="post" action="/admin/perm" class="chip">
-            <input type="hidden" name="folder_id" value="{{ f.id }}"><input type="hidden" name="subject" value="{{ s }}"><input type="hidden" name="action" value="revoke">
-            {{ 'Group ' ~ s[6:]|upper if s.startswith('batch:') else s }}<button title="Remove" aria-label="Remove {{ s }} from {{ f.name }}">×</button>
-          </form>
-          {% else %}<small>Admins only</small>{% endfor %}
-        </td>
-        <td>
-          <form method="post" action="/admin/perm" class="inline">
-            <input type="hidden" name="folder_id" value="{{ f.id }}">
-            <select name="subject" required aria-label="Group or person for {{ f.name }}">
-              <option value="">Group or person</option>
-              <optgroup label="Whole group">{% for b in batches %}<option value="batch:{{ b.id }}">Group {{ b.id|upper }}</option>{% endfor %}</optgroup>
-              <optgroup label="One person">{% for u in users %}<option>{{ u.name }}</option>{% endfor %}</optgroup>
-            </select>
-            <button class="plain">Give rights</button>
-          </form>
-        </td>
-      </tr>
-      {% else %}<tr><td colspan="3" class="note">Add a folder on the Folders page first.</td></tr>{% endfor %}
-      </tbody>
-    </table>
-  </section>
-  <section class="card">
-    <h2 class="cardtitle">Groups</h2>
-    {% for b in batches %}
-    <div class="batch"><strong>Group {{ b.id|upper }}</strong><small>Created {{ b.created_at|when }}</small><p>{{ b.members or 'No trainees yet' }}</p></div>
-    {% else %}<p class="note">No groups yet. Create one on the right.</p>{% endfor %}
-  </section>
+<div class="pagehead">
+  <div class="grow">
+    <h1 class="large">Admin</h1>
+    <p class="sub">Trainees pick their name to sign in; only admins have a PIN.</p>
+  </div>
+  <nav class="segmented" aria-label="Admin sections">
+    <a href="#people">People</a><a href="#perms">Edit rights</a><a href="#admins">Admins</a>
+  </nav>
 </div>
-<aside class="right">
-  <section class="card formcard">
-    <h2 class="cardtitle">New group</h2>
-    <form method="post" action="/admin/batch" class="stack">
-      <label>Group <input name="batch" placeholder="Alpha" required></label>
-      <label>Trainee names <small>Separate with commas or new lines</small><textarea name="names" rows="5" placeholder="nic, sam, alex" required></textarea></label>
-      <button>Create usernames</button>
+
+<section class="card" id="people">
+  <div class="cardhead"><h2>{{ icon('people') }}People</h2><small>{{ batches|length }} group{{ 's' if batches|length != 1 }}</small></div>
+  <form method="post" action="/admin/batch" class="newgroup" data-usernames>
+    <h3>New group</h3>
+    <div class="newgroup-fields">
+      <label>Group name <input name="batch" placeholder="Alpha" required autocomplete="off"></label>
+      <label>Names
+        <textarea name="names" rows="3" placeholder="Nic&#10;Sam&#10;Alex" required></textarea></label>
+    </div>
+    <div class="newgroup-foot">
+      <output class="preview" aria-live="polite">One name per line or separated by commas. Usernames are group-name, like alpha-nic</output>
+      <button>{{ icon('plus') }}Create group</button>
+    </div>
+  </form>
+
+  {% for b in batches %}
+  {% set people = members.get(b.id, []) %}
+  <div class="groupblock" id="group-{{ b.id }}">
+    <div class="grouphead">
+      <h3 class="grow">Group {{ b.id|group }}</h3>
+      <small>{{ people|length }} {{ 'person' if people|length == 1 else 'people' }} · created {{ b.created_at|when }}</small>
+      <form method="post" action="{{ url_for('admin_group_delete', gid=b.id) }}"
+            data-confirm="Remove group {{ b.id|group }} and its {{ people|length }} name{{ 's' if people|length != 1 }} from the sign-in list? What they wrote keeps their names.">
+        <button class="iconbtn danger" title="Remove group" aria-label="Remove group {{ b.id|group }}">{{ icon('trash') }}</button>
+      </form>
+    </div>
+    <ul class="members">
+      {% for u in people %}
+      <li>
+        <span class="avatar" aria-hidden="true">{{ (u.display_name or u.name)[:1]|upper }}</span>
+        <span class="rowtext"><span>{{ u.display_name or u.name }}</span><small>{{ u.name }}</small></span>
+        <form method="post" action="{{ url_for('admin_user_delete', name=u.name) }}" data-confirm="Remove {{ u.name }} from the sign-in list? What they wrote keeps their name.">
+          <button class="iconbtn danger" title="Remove" aria-label="Remove {{ u.name }}">{{ icon('trash') }}</button>
+        </form>
+      </li>
+      {% else %}<li class="note">Nobody in this group yet.</li>{% endfor %}
+    </ul>
+    <form method="post" action="/admin/batch" class="addpeople" data-usernames>
+      <input type="hidden" name="batch" value="{{ b.id }}">
+      <input name="names" placeholder="Add names, e.g. Sam, Alex" required aria-label="Names to add to group {{ b.id|group }}" autocomplete="off">
+      <button class="plain">Add</button>
+      <output class="preview" aria-live="polite"></output>
     </form>
-    <p class="note">Usernames are the group and the name, e.g. alpha-nic. Usernames record who wrote or changed what; ranks go in each folder's Done by. Use the same group again to add late joiners.</p>
-  </section>
-  <section class="card formcard">
-    <h2 class="cardtitle">Admins</h2>
-    <p>{% for a in admins %}{{ a.name }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
-    <form method="post" action="/admin/admins" class="stack">
-      <label>Name <input name="name" required></label>
-      <label>PIN <input name="pin" type="password" minlength="4" required></label>
-      <button class="plain">Add admin or change PIN</button>
-    </form>
-  </section>
-</aside>
+  </div>
+  {% else %}
+  <p class="emptystate">No groups yet. Create the first one above.</p>
+  {% endfor %}
+</section>
+
+<section class="card" id="perms">
+  <div class="cardhead"><h2>{{ icon('pencil') }}Edit rights</h2></div>
+  <p class="note">Everyone can read every folder and admins can edit all of them. Give a group or one person edit rights to a folder.</p>
+  <table class="permtable">
+    <thead><tr><th scope="col">Folder</th><th scope="col">Can edit</th><th scope="col"><span class="sr">Give edit rights</span></th></tr></thead>
+    <tbody>
+    {% for f in folders %}
+    <tr>
+      <td><span class="dot" style="--tint: {{ spine(f.id) }}"></span>{{ f.name }}</td>
+      <td>
+        {% for s in perms.get(f.id, []) %}
+        <form method="post" action="/admin/perm" class="chip">
+          <input type="hidden" name="folder_id" value="{{ f.id }}"><input type="hidden" name="subject" value="{{ s }}"><input type="hidden" name="action" value="revoke">
+          {{ 'Group ' ~ s[6:]|group if s.startswith('batch:') else s }}<button title="Remove" aria-label="Remove {{ s }} from {{ f.name }}">×</button>
+        </form>
+        {% else %}<small>Admins only</small>{% endfor %}
+      </td>
+      <td>
+        <form method="post" action="/admin/perm" class="inline">
+          <input type="hidden" name="folder_id" value="{{ f.id }}">
+          <select name="subject" required aria-label="Group or person for {{ f.name }}">
+            <option value="">Group or person</option>
+            <optgroup label="Whole group">{% for b in batches %}<option value="batch:{{ b.id }}">Group {{ b.id|group }}</option>{% endfor %}</optgroup>
+            <optgroup label="One person">{% for u in users %}<option>{{ u.name }}</option>{% endfor %}</optgroup>
+          </select>
+          <button class="plain">Give rights</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="3" class="note">Add a folder on the Home page first.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" id="admins">
+  <div class="cardhead"><h2>{{ icon('lock') }}Admins</h2><small>Admins sign in with a PIN and can edit everything</small></div>
+  <ul class="members">
+    {% for a in admins %}
+    <li>
+      <span class="avatar" aria-hidden="true">{{ a.name[:1]|upper }}</span>
+      <span class="rowtext"><span>{{ a.name }}{% if a.name == g.user.name %} <span class="pill">You</span>{% endif %}</span></span>
+      <details class="pinchange">
+        <summary class="button plain">Change PIN</summary>
+        <form method="post" action="{{ url_for('admin_pin', name=a.name) }}" class="inline">
+          <input name="pin" type="password" minlength="4" required placeholder="New PIN" aria-label="New PIN for {{ a.name }}" autocomplete="new-password">
+          <button>Save</button>
+        </form>
+      </details>
+      {% if a.name != g.user.name %}
+      <form method="post" action="{{ url_for('admin_remove', name=a.name) }}" data-confirm="Remove {{ a.name }} as an admin?">
+        <button class="iconbtn danger" title="Remove admin" aria-label="Remove {{ a.name }} as an admin">{{ icon('trash') }}</button>
+      </form>
+      {% else %}<span class="iconbtn-space"></span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/admin/admins" class="addadmin">
+    <h3>Add an admin</h3>
+    <div class="inline">
+      <input name="name" placeholder="Name" required aria-label="Admin name" autocomplete="off">
+      <input name="pin" type="password" minlength="4" placeholder="PIN, at least 4 characters" required aria-label="PIN" autocomplete="new-password">
+      <button class="plain">{{ icon('plus') }}Add admin</button>
+    </div>
+  </form>
+</section>
 {% endblock %}

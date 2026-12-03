@@ -435,10 +435,6 @@ tr:last-child td { border-bottom: 0; }
 .chip { display: inline-flex; align-items: center; margin: 2px 4px 2px 0; padding: 2px 2px 2px 8px; border-radius: 6px; background: var(--fill); font-size: 13px; font-weight: 500; }
 .chip button { height: 24px; padding: 0 8px; background: none; color: var(--muted); font-size: 15px; }
 .chip button:hover { color: var(--danger); filter: none; }
-.batch { padding: 12px 0; border-bottom: 1px solid var(--line); }
-.batch:last-child { border-bottom: 0; }
-.batch small { margin-left: 8px; }
-.batch p { margin: 4px 0 0; color: var(--muted); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--tint); margin-right: 10px; }
 
 /* ---------- sign in ---------- */
@@ -514,3 +510,86 @@ main.gate::before { content: ""; display: block; width: 44px; height: 44px; marg
 .aartable.shared .aarrow:target { background: var(--fill); }
 #end { margin-top: 12px; }
 @media (max-width: 900px) { .aartable.shared .aarrow { grid-template-columns: 1fr; } .aartable.shared .sn { flex-direction: row; align-items: center; flex-wrap: wrap; } .aartable.shared .by br { display: none; } }
+
+/* ---------- sign-in: trainees pick a name, admins add a PIN ---------- */
+main.gate:has(.pick) { max-width: 560px; }
+.pick { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+.pick-group > summary, .admin-signin > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 0 8px; margin: 0 -8px; border-radius: var(--r-ctl); font-weight: 500; }
+.pick-group > summary::-webkit-details-marker, .admin-signin > summary::-webkit-details-marker { display: none; }
+.pick-group > summary:hover, .admin-signin > summary:hover { background: var(--fill); }
+.pick-group > summary small { margin-left: auto; font-variant-numeric: tabular-nums; }
+.pick-group .twisty, .admin-signin .twisty { display: flex; color: var(--faint); transition: transform .15s var(--ease); }
+.pick-group[open] > summary .twisty { transform: rotate(90deg); }
+.admin-signin .twisty { transform: rotate(90deg); }
+.admin-signin[open] .twisty { transform: rotate(-90deg); }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 8px 0 12px; }
+.pick-name { justify-content: flex-start; gap: 12px; height: auto; min-height: 52px; padding: 8px 12px; text-align: left;
+  background: var(--surface); color: var(--ink); border-color: var(--line); white-space: normal; }
+.pick-name:hover { background: var(--raised); border-color: var(--line-strong); }
+.pick-name[aria-current] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pick-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.pick-text b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.pick-text small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.signin .emptystate { margin: 20px 0 0; padding: 24px; }
+.admin-signin { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.admin-signin > summary { color: var(--muted); }
+.admin-signin > summary .ic { color: var(--faint); }
+.admin-signin[open] > summary { color: var(--ink); }
+.admin-signin form { margin-top: 12px; }
+
+/* ---------- admin ---------- */
+.segmented { display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: var(--fill); }
+.segmented a { padding: 4px 12px; border-radius: 6px; color: var(--muted); font-size: 14px; font-weight: 500; }
+.segmented a:hover { background: var(--surface); color: var(--ink); text-decoration: none; }
+#people, #perms, #admins { scroll-margin-top: 72px; }
+.card h3 { font-size: 15px; font-weight: 600; }
+.newgroup { margin: 8px 0 8px; padding: 16px; border-radius: var(--r-ctl); background: var(--raised); border: 1px solid var(--line); }
+.newgroup-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; margin-top: 12px; }
+.newgroup label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 500; }
+.newgroup label small { font-weight: 400; }
+.newgroup label input, .newgroup label textarea { font-weight: 400; }
+.newgroup-foot { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.preview { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.groupblock { padding: 20px 0 16px; border-top: 1px solid var(--line); }
+.newgroup + .groupblock { border-top: 0; }
+.grouphead { display: flex; align-items: center; gap: 12px; }
+.grouphead .dot { margin-right: 0; }
+.grouphead small { font-variant-numeric: tabular-nums; }
+.members { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.members li { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.members li.note { border-style: dashed; justify-content: center; margin: 0; }
+.members .rowtext small { font-size: 12px; }
+.members .iconbtn { opacity: .6; }
+.members li:hover .iconbtn, .members .iconbtn:focus-visible { opacity: 1; }
+.members form { margin: 0; }
+.iconbtn-space { width: 32px; flex: none; }
+.addpeople { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.addpeople input[name=names] { flex: 0 1 320px; min-width: 0; height: 36px; }
+.addpeople .preview { flex-basis: 100%; }
+.addpeople .preview:empty { display: none; }
+#admins .members { grid-template-columns: minmax(0, 1fr); }
+.pinchange { position: relative; }
+.pinchange > summary { list-style: none; height: 32px; padding: 0 12px; font-size: 13px; }
+.pinchange > summary::-webkit-details-marker { display: none; }
+.pinchange[open] > form { position: absolute; right: 0; top: 40px; z-index: 10; padding: 12px; width: 280px; flex-wrap: nowrap;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 8px 24px rgba(0, 0, 0, .08); }
+.pinchange input { flex: 1; min-width: 0; }
+.addadmin { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.addadmin .inline { margin-top: 12px; }
+.addadmin input[name=name] { width: 180px; }
+.addadmin input[name=pin] { width: 240px; }
+.permtable td:first-child { white-space: nowrap; font-weight: 500; }
+.permtable select { max-width: 200px; }
+@media (max-width: 900px) {
+  .newgroup-fields { grid-template-columns: minmax(0, 1fr); }
+  .newgroup-foot { flex-direction: column; align-items: stretch; }
+  .permtable thead { display: none; }
+  .permtable tr { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .permtable td { padding: 0; border: 0; }
+  .addadmin input[name=name], .addadmin input[name=pin] { width: 100%; }
+  .pagehead > .grow { flex-basis: 100%; }
+  .grouphead { flex-wrap: wrap; row-gap: 0; }
+  .grouphead small { order: 3; flex-basis: 100%; }
+  .addpeople input[name=names] { flex: 1 1 160px; }
+}

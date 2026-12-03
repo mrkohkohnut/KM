@@ -285,6 +285,12 @@ def when(s):
 app.jinja_env.globals.update(can_edit=can_edit, is_admin=is_admin,
                              spine=lambda fid: SPINES[(fid - 1) % len(SPINES)])
 app.jinja_env.filters["when"] = when
+def group_label(gid):
+    """Group ids are stored lower case; "alpha" shows as "Alpha"."""
+    return (gid or "")[:1].upper() + (gid or "")[1:]
+
+
+app.jinja_env.filters["group"] = group_label
 
 
 def filesize(n):
@@ -339,9 +345,11 @@ def who():
             session.permanent = not u["is_admin"]  # trainees stay remembered; admins don't
             nxt = request.args.get("next", "/")
             return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else "/")
-    users = db().execute("SELECT * FROM users ORDER BY is_admin DESC, batch_id DESC, name").fetchall()
-    groups = [(b, list(us)) for b, us in groupby(users, key=lambda u: u["batch_id"])]  # admins, then newest batch
-    return render_template("who.html", groups=groups)
+    trainees = db().execute("""SELECT u.* FROM users u LEFT JOIN batches b ON b.id=u.batch_id
+                                WHERE u.is_admin=0 ORDER BY b.created_at IS NULL, b.created_at DESC, u.batch_id, u.name""").fetchall()
+    groups = [(b, list(us)) for b, us in groupby(trainees, key=lambda u: u["batch_id"])]  # newest group first
+    admins = db().execute("SELECT name FROM users WHERE is_admin=1 ORDER BY name").fetchall()
+    return render_template("who.html", groups=groups, admins=admins)
 
 
 # ---------- folders & pages ----------
@@ -1093,16 +1101,17 @@ def clean_name(s):
 def admin():
     require_admin()
     d = db()
-    batches = d.execute("""SELECT b.id, b.created_at, GROUP_CONCAT(u.name, ', ') AS members
-                           FROM batches b LEFT JOIN users u ON u.batch_id=b.id
-                           GROUP BY b.id ORDER BY b.created_at DESC""").fetchall()
+    batches = d.execute("SELECT * FROM batches ORDER BY created_at DESC, id").fetchall()
+    members = {}
+    for u in d.execute("SELECT * FROM users WHERE is_admin=0 AND batch_id IS NOT NULL ORDER BY name"):
+        members.setdefault(u["batch_id"], []).append(u)
     folders = d.execute("SELECT * FROM folders ORDER BY name").fetchall()
     perms = {}
     for r in d.execute("SELECT * FROM perms ORDER BY subject"):
         perms.setdefault(r["folder_id"], []).append(r["subject"])
     users = d.execute("SELECT name FROM users WHERE is_admin=0 ORDER BY batch_id DESC, name").fetchall()
     admins = d.execute("SELECT name FROM users WHERE is_admin=1 ORDER BY name").fetchall()
-    return render_template("admin.html", batches=batches, folders=folders, perms=perms,
+    return render_template("admin.html", batches=batches, members=members, folders=folders, perms=perms,
                            users=users, admins=admins)
 
 
@@ -1125,8 +1134,37 @@ def admin_batch():
                         (username, raw.strip(), batch))
         (added if cur.rowcount else skipped).append(username)
     d.commit()
-    flash(f"Group {batch.upper()}: added {', '.join(added) or 'nobody'}."
-          + (f" Already existed: {', '.join(skipped)}." if skipped else ""))
+    flash(f"Group {group_label(batch)}: added {', '.join(added) or 'nobody'}."
+          + (f" Already there: {', '.join(skipped)}." if skipped else ""))
+    return redirect(url_for("admin") + f"#group-{batch}")
+
+
+@app.post("/admin/user/<name>/delete")
+def admin_user_delete(name):
+    """Removes a trainee from the sign-in list. What they wrote keeps their name."""
+    require_admin()
+    d = db()
+    u = d.execute("SELECT batch_id FROM users WHERE name=? AND is_admin=0", (name,)).fetchone()
+    if u:
+        d.execute("DELETE FROM perms WHERE subject=?", (name,))
+        d.execute("DELETE FROM users WHERE name=?", (name,))
+        d.commit()
+        flash(f"Removed {name}. What they wrote keeps their name.")
+    return redirect(url_for("admin") + (f"#group-{u['batch_id']}" if u else ""))
+
+
+@app.post("/admin/group/<gid>/delete")
+def admin_group_delete(gid):
+    """Removes a group and its people from the sign-in list, with their edit rights. Their writing stays."""
+    require_admin()
+    d = db()
+    names = [r["name"] for r in d.execute("SELECT name FROM users WHERE batch_id=? AND is_admin=0", (gid,))]
+    d.executemany("DELETE FROM perms WHERE subject=?", [(n,) for n in names] + [(f"batch:{gid}",)])
+    d.execute("DELETE FROM users WHERE batch_id=? AND is_admin=0", (gid,))
+    d.execute("UPDATE users SET batch_id=NULL WHERE batch_id=?", (gid,))
+    d.execute("DELETE FROM batches WHERE id=?", (gid,))
+    d.commit()
+    flash(f"Removed group {group_label(gid)} ({len(names)} {'person' if len(names) == 1 else 'people'}).")
     return redirect(url_for("admin"))
 
 
@@ -1147,14 +1185,38 @@ def admin_admins():
     require_admin()
     name, pin = clean_name(request.form["name"]), request.form["pin"]
     if not name or len(pin) < 4:
-        flash("Admin needs a name and a PIN of at least 4 characters.")
+        flash("An admin needs a name (letters or numbers) and a PIN of at least 4 characters.")
+    elif db().execute("SELECT 1 FROM users WHERE name=?", (name,)).fetchone():
+        flash(f"{name} is already taken. Pick another name, or change {name}'s PIN below.")
     else:
-        db().execute("""INSERT INTO users(name, display_name, is_admin, pin_hash) VALUES (?,?,1,?)
-                        ON CONFLICT(name) DO UPDATE SET is_admin=1, pin_hash=excluded.pin_hash""",
+        db().execute("INSERT INTO users(name, display_name, is_admin, pin_hash) VALUES (?,?,1,?)",
                      (name, request.form["name"].strip(), generate_password_hash(pin)))
         db().commit()
-        flash(f"{name} is an admin with the new PIN.")
-    return redirect(url_for("admin"))
+        flash(f"Added {name} as an admin.")
+    return redirect(url_for("admin") + "#admins")
+
+
+@app.post("/admin/admins/<name>/pin")
+def admin_pin(name):
+    require_admin()
+    pin = request.form.get("pin", "")
+    if len(pin) < 4:
+        flash("A PIN needs at least 4 characters.")
+    elif db().execute("UPDATE users SET pin_hash=? WHERE name=? AND is_admin=1", (generate_password_hash(pin), name)).rowcount:
+        db().commit()
+        flash(f"Changed {name}'s PIN.")
+    return redirect(url_for("admin") + "#admins")
+
+
+@app.post("/admin/admins/<name>/delete")
+def admin_remove(name):
+    require_admin()
+    if name == g.user["name"]:
+        flash("You can't remove yourself. Ask another admin.")
+    elif db().execute("DELETE FROM users WHERE name=? AND is_admin=1", (name,)).rowcount:
+        db().commit()
+        flash(f"Removed {name} as an admin.")
+    return redirect(url_for("admin") + "#admins")
 
 
 # ---------- run / backup ----------

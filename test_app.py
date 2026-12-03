@@ -301,6 +301,31 @@ assert db.execute("SELECT 1 FROM users WHERE name='0611-lee'").fetchone() and no
 assert db.execute("SELECT subject FROM perms WHERE subject LIKE '0611%'").fetchone()[0] == "0611-lee"
 assert db.execute("SELECT updated_by FROM pages WHERE id=1").fetchone()[0] == "0611-lee"
 
+# sign-in: trainees pick a name (no PIN field for them); admins sign in with a PIN
+page = c.get("/who").data.decode()
+assert 'value="0521-nic"' in page and "Admin sign-in" in page and page.count('name="pin"') == 1
+# admin: remove a person, remove a group, add/change/remove admins
+post("/who", name="admin", pin="1234")
+assert "Group Alpha" in c.get("/admin").data.decode()
+post("/admin/batch", batch="Gone", names="Ann, Bo")
+post("/admin/perm", folder_id="1", subject="batch:gone"); post("/admin/perm", folder_id="1", subject="gone-bo")
+post("/admin/user/gone-ann/delete")
+assert not db.execute("SELECT 1 FROM users WHERE name='gone-ann'").fetchone()
+post("/admin/group/gone/delete")
+assert not db.execute("SELECT 1 FROM users WHERE batch_id='gone'").fetchone() and not db.execute("SELECT 1 FROM batches WHERE id='gone'").fetchone()
+assert not db.execute("SELECT 1 FROM perms WHERE subject IN ('batch:gone', 'gone-bo')").fetchone()
+post("/admin/user/admin/delete")  # admins aren't removed as trainees
+assert db.execute("SELECT 1 FROM users WHERE name='admin'").fetchone()
+post("/admin/admins", name="Kim", pin="5555")
+post("/admin/admins", name="0521-nic", pin="5555")  # a taken name doesn't turn a trainee into an admin
+assert db.execute("SELECT is_admin FROM users WHERE name='0521-nic'").fetchone()[0] == 0
+post("/admin/admins/kim/pin", pin="9999")
+assert post("/who", name="kim", pin="9999").status_code == 302
+post("/admin/admins/kim/delete")  # can't remove yourself
+assert db.execute("SELECT 1 FROM users WHERE name='kim'").fetchone()
+post("/who", name="admin", pin="1234"); post("/admin/admins/kim/delete")
+assert not db.execute("SELECT 1 FROM users WHERE name='kim'").fetchone()
+
 # backup copies db + uploads
 dest = tempfile.mkdtemp(); km.backup(dest)
 assert any(f.endswith(".db") for f in os.listdir(dest)) and os.path.isdir(os.path.join(dest, "uploads"))
