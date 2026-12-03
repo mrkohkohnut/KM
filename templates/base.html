@@ -17,7 +17,7 @@
   <a class="brand" href="/"><span class="brandmark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="12" cy="18" r="2.6"/><path d="M8.4 7.9 10.6 16M15.8 7.8 13.4 16M8.6 6.8h6.8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>KM</a>
   <nav class="mainnav" aria-label="Main">
     <a href="/" {% if ep == 'home' %}aria-current="page"{% endif %}>{{ icon('home') }}Home</a>
-    <a href="/aar" {% if ep in ('aar', 'aar_entry', 'aar_new', 'aar_edit') %}aria-current="page"{% endif %}>{{ icon('log') }}AAR log</a>
+    <a href="/aar" {% if ep in ('aar', 'aar_entry', 'aar_new', 'aar_edit') %}aria-current="page"{% endif %}>{{ icon('log') }}AAR</a>
     {% if is_admin() %}<a href="/admin" {% if ep == 'admin' %}aria-current="page"{% endif %}>{{ icon('person') }}Admin</a>{% endif %}
   </nav>
   <div class="treebox">

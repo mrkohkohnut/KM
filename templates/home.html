@@ -37,13 +37,13 @@
 </div>
 <aside class="right">
   <section>
-    <h2>Latest AAR</h2>
+    <h2>Latest AAR points</h2>
     <div class="list">
       {% for e in aars %}
       <a href="{{ url_for('aar_entry', eid=e.id) }}"><b>{{ e|aar_label }}</b><small>{{ e.author }}, {{ e.created_at|when }}</small></a>
       {% else %}<p class="note">No entries yet.</p>{% endfor %}
     </div>
-    <a class="more" href="/aar">Open the AAR log</a>
+    <a class="more" href="/aar">Open the AAR</a>
   </section>
   <section>
     <h2>Recently changed</h2>

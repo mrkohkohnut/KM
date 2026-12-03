@@ -205,6 +205,15 @@ r = post("/aar/new", observation=["Lab PCs too slow"], reflection=["Old hardware
 untitled = sqlite3.connect(km.DB_PATH).execute("SELECT id, title FROM aar_entries ORDER BY id DESC").fetchone()
 assert r.status_code == 302 and untitled[1] == "" and b"AAR of " in c.get(f"/aar/{untitled[0]}").data
 assert b'name="title"' not in c.get("/aar/new").data
+# one AAR for everyone: each person's points are added to the end of the same numbered table
+post("/who", name="0521-sam")
+post("/aar/new", observation=["Sam's point"], reflection=["r"], recommendation=["rec"])
+post("/who", name="0521-nic")
+page = c.get("/aar").data.decode()
+assert page.index("Lab PCs too slow") < page.index("Sam&#39;s point")  # earlier points stay, later ones follow
+nums = re.findall(r'id="point-(\d+)"', page)
+assert nums == [str(i) for i in range(1, len(nums) + 1)] and len(nums) >= 3  # numbered straight through
+assert "0521-sam" in page and "0521-nic" in page
 assert post("/aar/1", title="hacked", observation=["x"]).status_code == 403
 assert c.get("/aar/1/edit").status_code == 403
 post("/who", name="admin", pin="1234")

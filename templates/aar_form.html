@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ 'Correct ' ~ e|aar_label if e else 'New AAR' }}{% endblock %}{% block layout %}page{% endblock %}
-{% block crumbs %}<nav class="crumbs" aria-label="Breadcrumb"><a href="/aar">AAR log</a><span class="sep" aria-hidden="true">{{ icon('chev') }}</span><span aria-current="page">{{ 'Correct entry' if e else 'New AAR' }}</span></nav>{% endblock %}
+{% block title %}{{ 'Correct points' if e else 'Add points to the AAR' }}{% endblock %}{% block layout %}page{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Breadcrumb"><a href="/aar">AAR</a><span class="sep" aria-hidden="true">{{ icon('chev') }}</span><span aria-current="page">{{ 'Correct points' if e else 'Add points' }}</span></nav>{% endblock %}
 {% block body %}
 <form method="post" action="{{ url_for('aar_entry', eid=e.id) if e else url_for('aar_new') }}" class="stack">
   <div class="titlebar">
-    <h1 class="grow">{{ 'Correct this AAR' if e else 'New AAR' }}</h1>
+    <h1 class="grow">{{ 'Correct these points' if e else 'Add points to the AAR' }}</h1>
     <a class="button plain" href="{{ url_for('aar_entry', eid=e.id) if e else url_for('aar') }}">Cancel</a>
-    <button>{{ 'Save correction' if e else 'Add AAR' }}</button>
+    <button>{{ 'Save correction' if e else 'Add to the AAR' }}</button>
   </div>
-  <p class="sub">{% if e %}The current wording is kept under Earlier wording.{% else %}Saved as {{ g.user.name }}. AARs can't be deleted, so check it before adding.{% endif %}</p>
+  <p class="sub">{% if e %}The current wording is kept under Earlier wording.{% else %}Your points go at the end of the shared AAR as {{ g.user.name }}. Points can't be deleted, so check them before adding.{% endif %}</p>
   <div id="points">
     {% for p in (points or [{}]) %}
     <fieldset class="card point">

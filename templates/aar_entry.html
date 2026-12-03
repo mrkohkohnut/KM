@@ -2,7 +2,7 @@
 {% from "_aar.html" import points_table %}
 {% from "_icons.html" import icon %}
 {% block title %}{{ e|aar_label }}{% endblock %}{% block layout %}page{% endblock %}
-{% block crumbs %}<nav class="crumbs" aria-label="Breadcrumb"><a href="/aar">AAR log</a><span class="sep" aria-hidden="true">{{ icon('chev') }}</span><span aria-current="page">{{ e|aar_label }}</span></nav>{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Breadcrumb"><a href="/aar">AAR</a><span class="sep" aria-hidden="true">{{ icon('chev') }}</span><span aria-current="page">{{ e|aar_label }}</span></nav>{% endblock %}
 {% block body %}
 <article class="card aar">
   <div class="titlebar">

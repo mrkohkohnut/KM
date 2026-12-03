@@ -992,10 +992,21 @@ def points_from_form():
 app.jinja_env.globals.update(aar_points=aar_points, AAR_FIELDS=AAR_FIELDS)
 
 
+def aar_rows():
+    """The one AAR everyone shares: every point ever added, oldest first, numbered, with who added it.
+    Each time someone adds points it is stored as its own entry (never changed or deleted); the AAR is all of them."""
+    rows = []
+    for e in db().execute("SELECT * FROM aar_entries ORDER BY id"):
+        points = aar_points(e["body"]) or [{"observation": e["body"], "reflection": "", "recommendation": ""}]
+        for p in points:
+            rows.append(dict(p, n=len(rows) + 1, eid=e["id"], author=e["author"], created_at=e["created_at"],
+                             edited_by=e["edited_by"], source=e["title"]))
+    return rows
+
+
 @app.route("/aar")
 def aar():
-    entries = db().execute("SELECT * FROM aar_entries ORDER BY id DESC").fetchall()
-    return render_template("aar.html", entries=entries)
+    return render_template("aar.html", rows=aar_rows())
 
 
 @app.route("/aar/new", methods=["GET", "POST"])
@@ -1007,8 +1018,8 @@ def aar_new():
             eid = db().execute("INSERT INTO aar_entries(title, body, author, created_at) VALUES (?,?,?,?)",
                                (title, json.dumps(points, ensure_ascii=False), g.user["name"], now())).lastrowid
             db().commit()
-            return redirect(url_for("aar_entry", eid=eid))
-        flash("An AAR needs at least one point.")
+            return redirect(url_for("aar") + "#end")
+        flash("Add at least one point.")
     return render_template("aar_form.html", e=None, points=points)
 
 

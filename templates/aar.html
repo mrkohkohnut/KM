@@ -1,21 +1,32 @@
 {% extends "base.html" %}
-{% from "_aar.html" import points_table %}
 {% from "_icons.html" import icon %}
-{% block title %}AAR log{% endblock %}{% block layout %}page{% endblock %}
+{% block title %}AAR{% endblock %}{% block layout %}page{% endblock %}
 {% block body %}
 <div class="titlebar">
   <div class="grow">
-    <h1 class="large">AAR log</h1>
-    <p class="sub">Entries are never deleted. Admins can correct an entry, and the original wording stays in its history.</p>
+    <h1 class="large">After action review</h1>
+    <p class="sub">One AAR for everyone. Add your points to the end; nothing is ever deleted, and admins' corrections keep the original wording in its history.</p>
   </div>
-  <a class="button" href="{{ url_for('aar_new') }}">{{ icon('plus') }}New AAR</a>
+  <a class="button" href="{{ url_for('aar_new') }}">{{ icon('plus') }}Add points</a>
 </div>
-{% for e in entries %}
-<article class="card aar">
-  {% if e.title %}<time>{{ e.created_at|when }}</time>{% endif %}
-  <h2><a href="{{ url_for('aar_entry', eid=e.id) }}">{{ e.title or e.created_at|when }}</a></h2>
-  <p class="byline">{{ e.author }}{% if e.edited_by %}, corrected by {{ e.edited_by }} on {{ e.edited_at|when }}{% endif %}</p>
-  {{ points_table(e.body) }}
-</article>
-{% else %}<div class="empty-card"><p>No AARs yet.</p><a class="button" href="{{ url_for('aar_new') }}">{{ icon('plus') }}New AAR</a></div>{% endfor %}
+{% if rows %}
+<div class="aartable shared" role="table">
+  <div class="aarrow head" role="row"><span role="columnheader">No.</span><span role="columnheader">Observation</span><span role="columnheader">Reflection</span><span role="columnheader">Recommendation</span></div>
+  {% for p in rows %}
+  <div class="aarrow" role="row" id="point-{{ p.n }}">
+    <span class="sn" role="cell">{{ p.n }}
+      <small class="by">{{ p.author }}<br>{{ (p.created_at|when).split(',')[0] }}{% if p.edited_by %}<br>corrected{% endif %}</small>
+      <span class="rowtools">
+        <a class="iconbtn" href="{{ url_for('aar_entry', eid=p.eid) }}" title="Who added this, and earlier wording" aria-label="Details of point {{ p.n }}">{{ icon('clock') }}</a>
+        {% if is_admin() %}<a class="iconbtn" href="{{ url_for('aar_edit', eid=p.eid) }}" title="Correct" aria-label="Correct point {{ p.n }}">{{ icon('pencil') }}</a>{% endif %}
+      </span>
+    </span>
+    <span role="cell"><b class="label">Observation</b>{{ p.observation }}</span>
+    <span role="cell"><b class="label">Reflection</b>{{ p.reflection }}</span>
+    <span role="cell"><b class="label">Recommendation</b>{{ p.recommendation }}</span>
+  </div>
+  {% endfor %}
+</div>
+<p id="end" class="note">{{ rows|length }} point{{ '' if rows|length == 1 else 's' }} so far. <a href="{{ url_for('aar_new') }}">Add points</a></p>
+{% else %}<div class="empty-card"><p>No points yet. Be the first to add one.</p><a class="button" href="{{ url_for('aar_new') }}">{{ icon('plus') }}Add points</a></div>{% endif %}
 {% endblock %}
