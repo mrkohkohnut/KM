@@ -30,7 +30,7 @@
   <div class="groupblock" id="group-{{ b.id }}">
     <div class="grouphead">
       <h3 class="grow">Group {{ b.id|group }}</h3>
-      <small>{{ people|length }} {{ 'person' if people|length == 1 else 'people' }} · created {{ b.created_at|when }}</small>
+      <small>{{ people|length }} {{ 'person' if people|length == 1 else 'people' }} · usernames {{ b.id }}-name · created {{ b.created_at|when }}</small>
       <form method="post" action="{{ url_for('admin_group_delete', gid=b.id) }}"
             data-confirm="Remove group {{ b.id|group }} and its {{ people|length }} name{{ 's' if people|length != 1 }} from the sign-in list? What they wrote keeps their names.">
         <button class="iconbtn danger" title="Remove group" aria-label="Remove group {{ b.id|group }}">{{ icon('trash') }}</button>
@@ -38,9 +38,9 @@
     </div>
     <ul class="members">
       {% for u in people %}
-      <li>
+      <li title="Username {{ u.name }}">
         <span class="avatar" aria-hidden="true">{{ (u.display_name or u.name)[:1]|upper }}</span>
-        <span class="rowtext"><span>{{ u.display_name or u.name }}</span><small>{{ u.name }}</small></span>
+        <span class="rowtext"><span>{{ u.display_name or u.name }}</span></span>
         <form method="post" action="{{ url_for('admin_user_delete', name=u.name) }}" data-confirm="Remove {{ u.name }} from the sign-in list? What they wrote keeps their name.">
           <button class="iconbtn danger" title="Remove" aria-label="Remove {{ u.name }}">{{ icon('trash') }}</button>
         </form>

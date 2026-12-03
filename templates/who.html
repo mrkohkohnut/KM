@@ -11,9 +11,9 @@
       <summary><span class="twisty">{{ icon('chev') }}</span>{{ 'Group ' ~ b|group if b else 'No group' }}<small>{{ people|length }}</small></summary>
       <div class="pick-grid">
         {% for u in people %}
-        <button name="name" value="{{ u.name }}" class="pick-name"{% if u.name == current %} aria-current="true"{% endif %}>
+        <button name="name" value="{{ u.name }}" class="pick-name" title="{{ u.name }}"{% if u.name == current %} aria-current="true"{% endif %}>
           <span class="avatar" aria-hidden="true">{{ (u.display_name or u.name)[:1]|upper }}</span>
-          <span class="pick-text"><b>{{ u.display_name or u.name }}</b><small>{{ u.name }}</small></span>
+          <span class="pick-text"><b>{{ u.display_name or u.name }}</b></span>
         </button>
         {% endfor %}
       </div>

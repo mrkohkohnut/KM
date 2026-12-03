@@ -1131,7 +1131,7 @@ def admin_batch():
             continue
         username = f"{batch}-{n}"
         cur = d.execute("INSERT OR IGNORE INTO users(name, display_name, batch_id) VALUES (?,?,?)",
-                        (username, raw.strip(), batch))
+                        (username, raw.strip().title() if raw.strip().islower() else raw.strip(), batch))  # "wei ming" -> "Wei Ming"
         (added if cur.rowcount else skipped).append(username)
     d.commit()
     flash(f"Group {group_label(batch)}: added {', '.join(added) or 'nobody'}."

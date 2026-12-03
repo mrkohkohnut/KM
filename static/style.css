@@ -523,8 +523,8 @@ main.gate:has(.pick) { max-width: 560px; }
 .pick-group[open] > summary .twisty { transform: rotate(90deg); }
 .admin-signin .twisty { transform: rotate(90deg); }
 .admin-signin[open] .twisty { transform: rotate(-90deg); }
-.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 8px 0 12px; }
-.pick-name { justify-content: flex-start; gap: 12px; height: auto; min-height: 52px; padding: 8px 12px; text-align: left;
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; padding: 8px 0 12px; }
+.pick-name { justify-content: flex-start; gap: 12px; height: auto; min-height: 44px; padding: 8px 12px; text-align: left;
   background: var(--surface); color: var(--ink); border-color: var(--line); white-space: normal; }
 .pick-name:hover { background: var(--raised); border-color: var(--line-strong); }
 .pick-name[aria-current] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -557,7 +557,7 @@ main.gate:has(.pick) { max-width: 560px; }
 .grouphead .dot { margin-right: 0; }
 .grouphead small { font-variant-numeric: tabular-nums; }
 .members { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-.members li { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.members li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); }
 .members li.note { border-style: dashed; justify-content: center; margin: 0; }
 .members .rowtext small { font-size: 12px; }
 .members .iconbtn { opacity: .6; }
