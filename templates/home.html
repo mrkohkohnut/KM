@@ -25,7 +25,7 @@
         <span class="thumb{{ ' has-cover' if f.cover }}">{% if f.cover %}<img src="{{ f.cover }}" alt="" loading="lazy">{% else %}<span class="placeholder">{{ icon('folder') }}</span>{% endif %}</span>
         <span class="walltext">
           <span class="wallname"><span class="tinted">{{ icon('folder') }}</span>{{ f.name }}</span>
-          <small>{{ f.doc|length }} document{{ '' if f.doc|length == 1 else 's' }}, {{ f.slides|length }} slide deck{{ '' if f.slides|length == 1 else 's' }}, {{ f.vms|length }} VM image{{ '' if f.vms|length == 1 else 's' }}</small>
+          <small>{{ f.doc|length }} document{{ '' if f.doc|length == 1 else 's' }}, {{ f.slides|length }} slide deck{{ '' if f.slides|length == 1 else 's' }}, {% set nv = f.vms|vm_groups|length %}{{ nv }} VM{{ '' if nv == 1 else 's' }}</small>
         </span>
       </a>
     </li>

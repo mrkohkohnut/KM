@@ -198,6 +198,27 @@ assert "win10.ova" not in c.get(f"/folder/{dfid}/vms").data.decode()  # and drop
 post(f"/document/{vm[0][0]}/delete")
 assert not (vmdir / "kali.iso").exists()  # removing a VM image deletes the file
 assert c.get(f"/folder/{dfid}/reflections").status_code == 404
+# a VM folder: files kept together in VMs/<vm>/, served as one .ova (ovf first, then manifest, then the disks it names)
+ovf = b'<Envelope><References><File ovf:href="switch-disk1.vmdk" ovf:id="f1"/></References></Envelope>'
+for name, data in (("switch-disk1.vmdk", b"D" * 1000), ("switch.ovf", ovf), ("switch.mf", b"SHA256(switch.ovf)= x")):
+    assert c.post(f"/folder/{dfid}/documents/vms", data={"file": (io.BytesIO(data), name), "vm": "Switch"},
+                  headers={"X-Requested-With": "fetch"}).json["added"] == 1
+assert c.post(f"/folder/{dfid}/documents/vms", data={"file": (io.BytesIO(b"D" * 10), "switch-disk1.vmdk"), "vm": "Switch"},
+              headers={"X-Requested-With": "fetch"}).status_code == 200  # re-upload replaces, no "(2)"
+assert (vmdir / "Switch" / "switch-disk1.vmdk").read_bytes() == b"D" * 10 and not list((vmdir / "Switch").glob("*(2)*"))
+page = c.get(f"/folder/{dfid}/vms").data.decode()
+assert page.count("switch-disk1.vmdk") == 1 and "Open in VMware" in page and 'id="vm-Switch"' in page
+r = c.get(f"/folder/{dfid}/vm/Switch.ova")
+import tarfile as tf
+body = r.get_data()
+assert int(r.headers["Content-Length"]) == len(body) and "Switch.ova" in r.headers["Content-Disposition"]
+t = tf.open(fileobj=io.BytesIO(body))
+assert t.getnames() == ["switch.ovf", "switch.mf", "switch-disk1.vmdk"] and t.extractfile("switch-disk1.vmdk").read() == b"D" * 10
+(vmdir / "Router").mkdir(); (vmdir / "Router" / "router.ovf").write_bytes(b"<x/>")
+assert "router.ovf" in c.get(f"/folder/{dfid}/vms").data.decode()  # VM folders copied in on PC1 are listed
+post(f"/folder/{dfid}/vm/Switch/delete")
+assert not (vmdir / "Switch").exists() and "switch.ovf" not in c.get(f"/folder/{dfid}/vms").data.decode()
+
 assert post(f"/folder/{dfid}/delete").status_code == 302  # a folder with documents and reflections can be deleted
 
 # AAR: title + points (observation / reflection / recommendation); anyone adds, only admins correct,

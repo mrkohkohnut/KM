@@ -313,6 +313,14 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .doclist { margin: 4px 0; }
 .docrow { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--line); }
 .docrow:last-child { border-bottom: 0; }
+.vmfolder { border-bottom: 1px solid var(--line); }
+.vmfolder:last-child { border-bottom: 0; }
+.vmfolder > summary { list-style: none; cursor: pointer; border-bottom: 0; }
+.vmfolder > summary::-webkit-details-marker { display: none; }
+.vmfolder > summary .button { margin-right: 4px; }
+.vmfiles { display: flex; flex-direction: column; padding: 0 8px 12px 52px; }
+.vmfiles a { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; color: var(--ink); }
+.vmfiles small { color: var(--muted); }
 .docmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 8px; color: var(--ink); border-radius: var(--r-ctl); }
 .docmain:hover { text-decoration: none; background: var(--raised); }
 .docmain .rowtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

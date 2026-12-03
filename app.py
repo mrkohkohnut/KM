@@ -13,6 +13,7 @@ import re
 import shutil
 import sqlite3
 import sys
+import tarfile
 import time
 import urllib.parse
 import urllib.request
@@ -377,7 +378,7 @@ def explorer():
     """Every folder with its documents, slide decks, VM images and older pages, for the left-hand tree."""
     folders = [dict(f, doc=[], slides=[], vms=[], pages=[]) for f in all_folders()]
     by_id = {f["id"]: f for f in folders}
-    for d in db().execute("SELECT id, folder_id, kind, name FROM documents ORDER BY name COLLATE NOCASE"):
+    for d in db().execute("SELECT id, folder_id, kind, name, url, size FROM documents ORDER BY name COLLATE NOCASE"):
         by_id[d["folder_id"]][d["kind"]].append(d)
     for p in db().execute("SELECT id, folder_id, title FROM pages WHERE is_readme=0 ORDER BY title COLLATE NOCASE"):
         by_id[p["folder_id"]]["pages"].append(p)
@@ -780,8 +781,17 @@ def add_documents(fid, kind):
         if allowed and ext(f.filename) not in allowed:
             refused.append(f.filename)
             continue
-        url = store(f.filename, f.save, folder_name(fid), KINDS[kind][0])
-        add_document(db(), fid, kind, f.filename, url, upload_path(url).stat().st_size, g.user["name"])
+        vm = kind == "vms" and safe_name(request.form.get("vm", ""), "")
+        if vm:  # a file of a VM folder: kept as VMs/<vm>/<name>, replacing the old one (the .ovf names its files)
+            path = vm_dir(folder_name(fid), vm) / safe_name(Path(f.filename).name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            f.save(path)
+            url = url_for_file(path)
+            db().execute("DELETE FROM document_versions WHERE document_id IN (SELECT id FROM documents WHERE url=?)", (url,))
+            db().execute("DELETE FROM documents WHERE url=?", (url,))
+        else:
+            url = store(f.filename, f.save, folder_name(fid), KINDS[kind][0])
+        add_document(db(), fid, kind, Path(f.filename).name, url, upload_path(url).stat().st_size, g.user["name"])
         added += 1
     db().commit()
     if refused:
@@ -797,7 +807,8 @@ def sync_vms(fid, folder):
     where = UPLOADS / safe_name(folder) / "VMs"
     d = db()
     known = {r["url"]: r["id"] for r in d.execute("SELECT id, url FROM documents WHERE folder_id=? AND kind='vms'", (fid,))}
-    files = {url_for_file(p): p for p in where.glob("*") if p.is_file() and not p.name.startswith(".")} if where.is_dir() else {}
+    files = {url_for_file(p): p for p in [*where.glob("*"), *where.glob("*/*")]  # loose files, and VM folders
+             if p.is_file() and not p.name.startswith(".")} if where.is_dir() else {}
     for url, p in files.items():
         if url not in known:
             add_document(d, fid, "vms", p.name, url, p.stat().st_size, "PC1")
@@ -806,6 +817,74 @@ def sync_vms(fid, folder):
             d.execute("DELETE FROM document_versions WHERE document_id=?", (did,))
             d.execute("DELETE FROM documents WHERE id=?", (did,))
     d.commit()
+
+
+def vm_dir(folder, vm):
+    return UPLOADS / safe_name(folder) / "VMs" / safe_name(vm)
+
+
+def vm_of(url):
+    """The VM folder a file in VMs/ belongs to ("" for a loose file such as an ISO)."""
+    parts = file_rel(url).split("/")
+    return parts[2] if len(parts) == 4 else ""
+
+
+def vm_groups(docs):
+    """VMs files as the lab sees them: one entry per VM folder, and one per loose file."""
+    groups = {}
+    for d in docs:
+        key = vm_of(d["url"]) or "\0" + str(d["id"])
+        groups.setdefault(key, []).append(d)
+    return sorted(({"vm": vm_of(fs[0]["url"]), "files": fs, "size": sum(f["size"] or 0 for f in fs),
+                    "ovf": any(ext(f["name"]) == "ovf" for f in fs)} for fs in groups.values()),
+                  key=lambda g: (g["vm"] or g["files"][0]["name"]).lower())
+
+
+app.jinja_env.filters["vm_groups"] = vm_groups
+
+
+@app.route("/folder/<int:fid>/vm/<vm>.ova")
+def vm_ova(fid, vm):
+    """A VM folder (.ovf, .mf, .vmdk) as one .ova, streamed: opening the download imports it into VMware.
+    An .ova is a plain tar with the .ovf first, then the manifest, then the disks the .ovf names."""
+    where = vm_dir(get_or_404("SELECT name FROM folders WHERE id=?", fid)["name"], vm)
+    ovf = next(where.glob("*.ovf"), None) if where.is_dir() else None
+    if not ovf:
+        abort(404)
+    names = [ovf.name, *(p.name for p in where.iterdir() if ext(p.name) in ("mf", "cert"))]
+    names += [n for n in dict.fromkeys(re.findall(r'href="([^"]+)"', ovf.read_text(errors="replace"))) if n not in names]
+    members = [where / safe_name(n) for n in names if (where / safe_name(n)).is_file()]
+    size = sum(512 + -(-p.stat().st_size // 512) * 512 for p in members) + 1024
+
+    def stream():
+        for p in members:
+            info = tarfile.TarInfo(p.name)
+            info.size, info.mtime = p.stat().st_size, int(p.stat().st_mtime)
+            yield info.tobuf(tarfile.USTAR_FORMAT)
+            with open(p, "rb") as fh:
+                while chunk := fh.read(1024 * 1024):
+                    yield chunk
+            yield b"\0" * (-info.size % 512)
+        yield b"\0" * 1024
+
+    return app.response_class(stream(), mimetype="application/octet-stream", headers={
+        "Content-Length": str(size),
+        "Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(safe_name(vm))}.ova"})
+
+
+@app.post("/folder/<int:fid>/vm/<vm>/delete")
+def vm_delete(fid, vm):
+    """Remove a whole VM folder, files included."""
+    require_edit(fid)
+    where = vm_dir(get_or_404("SELECT name FROM folders WHERE id=?", fid)["name"], vm)
+    for r in db().execute("SELECT id, url FROM documents WHERE folder_id=? AND kind='vms'", (fid,)).fetchall():
+        if vm_of(r["url"]) == safe_name(vm):
+            db().execute("DELETE FROM document_versions WHERE document_id=?", (r["id"],))
+            db().execute("DELETE FROM documents WHERE id=?", (r["id"],))
+    shutil.rmtree(where, ignore_errors=True)
+    db().commit()
+    flash(f"Removed {vm}.")
+    return redirect(url_for("folder_section", fid=fid, section="vms"))
 
 
 def get_document(did):

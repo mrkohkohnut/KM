@@ -82,6 +82,8 @@ function upload(card, url, files) {
     }
     const f = files[i], fd = new FormData(), xhr = new XMLHttpRequest();
     fd.append('file', f, f.name);
+    const vm = f.vmFolder || (f.webkitRelativePath || '').split('/').slice(0, -1)[0];  // the VM folder it came from
+    if (vm) fd.append('vm', vm);
     xhr.upload.onprogress = e => show(e.loaded, 'Uploading');
     xhr.upload.onload = () => { show(f.size, 'Saving on PC1:'); text.textContent = `Saving ${f.name} on PC1` + (files.length > 1 ? ` (file ${i + 1} of ${files.length})` : ''); };
     xhr.onloadend = () => {
@@ -102,7 +104,12 @@ async function droppedFiles(dt) {
   if (!entries.length) return [...dt.files];
   const out = [];
   const walk = async entry => {
-    if (entry.isFile) return out.push(await new Promise((ok, no) => entry.file(ok, no)));
+    if (entry.isFile) {
+      const f = await new Promise((ok, no) => entry.file(ok, no));
+      const parts = entry.fullPath.split('/');  // "/switch/switch.ovf": in the folder switch
+      f.vmFolder = parts.length > 2 ? parts[1] : '';
+      return out.push(f);
+    }
     const reader = entry.createReader();
     for (let batch; (batch = await new Promise((ok, no) => reader.readEntries(ok, no))).length;)
       for (const e of batch) await walk(e);

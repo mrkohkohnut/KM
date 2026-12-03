@@ -15,23 +15,57 @@
         </form>
         {% endif %}
         <form method="post" action="{{ url_for('add_documents', fid=folder.id, kind=kind) }}" enctype="multipart/form-data" class="upload-form">
+          {% if kind == 'vms' %}<label class="button plain">{{ icon('folder') }}Upload VM folder<input type="file" name="file" webkitdirectory hidden></label>{% endif %}
           <label class="button">{{ icon('upload') }}Upload<input type="file" name="file" multiple {% if allowed %}accept="{{ '.' ~ allowed|sort|join(',.') }}"{% endif %} hidden></label>
         </form>
       </div>
       {% endif %}
     </div>
-    {% if docs %}
+    {% if docs and kind == 'vms' %}
     <div class="doclist">
-      {% for d in docs %}
+      {% for g in docs|vm_groups %}
+      {% if g.vm %}
+      <details class="vmfolder" id="vm-{{ g.vm }}">
+        <summary class="docrow">
+          <span class="docmain" title="Show the files">
+          <span class="rowicon">{{ icon('folder') }}</span>
+          <span class="rowtext"><span class="rowtitle">{{ g.vm }}</span>
+            <small>{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }} · {{ g.size|filesize }} · added {{ g.files[0].updated_at|when }} by {{ g.files[0].updated_by }}</small></span>
+          </span>
+        {% if g.ovf %}<a class="button" href="{{ url_for('vm_ova', fid=folder.id, vm=g.vm) }}" title="Downloads {{ g.vm }}.ova; open it to import the VM into VMware">{{ icon('download') }}Open in VMware</a>{% endif %}
+        {% if can_edit(folder.id) %}
+        <form method="post" action="{{ url_for('vm_delete', fid=folder.id, vm=g.vm) }}" data-confirm="Remove {{ g.vm }} and its {{ g.files|length }} files? They are deleted from PC1 too.">
+          <button class="iconbtn danger" title="Remove {{ g.vm }}" aria-label="Remove {{ g.vm }}">{{ icon('trash') }}</button>
+        </form>
+        {% endif %}
+        </summary>
+        <div class="vmfiles">
+          {% for d in g.files %}
+          <a href="{{ url_for('document_download', did=d.id) }}">{{ icon('download') }}{{ d.name }} <small>{{ d.size|filesize }}</small></a>
+          {% endfor %}
+        </div>
+      </details>
+      {% else %}{% set d = g.files[0] %}
       <div class="docrow">
-        {% if kind == 'vms' %}
         <a class="docmain" href="{{ url_for('document_download', did=d.id) }}" title="Download {{ d.name }}">
           <span class="rowicon">{{ icon(kicon) }}</span>
           <span class="rowtext"><span class="rowtitle">{{ d.name }}</span>
             <small>{{ d.size|filesize }} · added {{ d.updated_at|when }} by {{ d.updated_by }}</small></span>
         </a>
         <a class="iconbtn" href="{{ url_for('document_download', did=d.id) }}" title="Download {{ d.name }}" aria-label="Download {{ d.name }}">{{ icon('download') }}</a>
-        {% else %}
+        {% if can_edit(folder.id) %}
+        <form method="post" action="{{ url_for('document_delete', did=d.id) }}" data-confirm="Remove {{ d.name }} from VMs? The file is deleted from PC1 too.">
+          <button class="iconbtn danger" title="Remove {{ d.name }}" aria-label="Remove {{ d.name }}">{{ icon('trash') }}</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% elif docs %}
+    <div class="doclist">
+      {% for d in docs %}
+      <div class="docrow">
         <a class="docmain" href="{{ url_for('document', did=d.id) }}">
           <span class="rowicon">{{ icon(kicon) }}</span>
           <span class="rowtext"><span class="rowtitle">{{ d.name }}</span>
@@ -39,9 +73,8 @@
         </a>
         <a class="iconbtn" href="{{ url_for('document_download', did=d.id) }}" title="Download {{ d.name }}" aria-label="Download {{ d.name }}">{{ icon('download') }}</a>
         <a class="iconbtn" href="{{ url_for('document_versions', did=d.id) }}" title="Earlier versions" aria-label="Earlier versions of {{ d.name }}">{{ icon('clock') }}</a>
-        {% endif %}
         {% if can_edit(folder.id) %}
-        <form method="post" action="{{ url_for('document_delete', did=d.id) }}" data-confirm="Remove {{ d.name }} from {{ label }}?{{ ' The file is deleted from PC1 too.' if kind == 'vms' }}">
+        <form method="post" action="{{ url_for('document_delete', did=d.id) }}" data-confirm="Remove {{ d.name }} from {{ label }}?">
           <button class="iconbtn danger" title="Remove {{ d.name }}" aria-label="Remove {{ d.name }}">{{ icon('trash') }}</button>
         </form>
         {% endif %}
@@ -50,9 +83,9 @@
     </div>
     {% endif %}
     {% if can_edit(folder.id) %}
-    <div class="filedrop"><b>Drop {{ {'doc': 'Word, Excel or PDF', 'slides': 'PowerPoint or PDF', 'vms': 'ISO, OVA, VMDK or other VM'}[kind] }} files here</b> to add them{% if blank and not docs %}, or start a new one{% endif %}.</div>
+    <div class="filedrop"><b>Drop {{ {'doc': 'Word, Excel or PDF files', 'slides': 'PowerPoint or PDF files', 'vms': 'a VM folder (.ovf, .mf, .vmdk) or ISO files'}[kind] }} here</b> to add them{% if blank and not docs %}, or start a new one{% endif %}.</div>
     {% elif not docs %}<p class="note">Nothing here yet.</p>{% endif %}
     {% if kind == 'vms' %}
-    <p class="note">Big images upload faster if you copy them on PC1 straight into <code>C:\km\files\{{ folder.name }}\VMs</code>. They show up here the next time this page opens.</p>
+    <p class="note"><b>Open in VMware</b> downloads the VM as one .ova; open the download and VMware imports it. Big VMs upload faster if you copy the VM folder on PC1 straight into <code>C:\km\files\{{ folder.name }}\VMs</code>. It shows up here the next time this page opens.</p>
     {% endif %}
   </section>

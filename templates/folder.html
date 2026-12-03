@@ -4,7 +4,7 @@
 {% block tree %}{% with open_folder = folder.id, current = 'folder' %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
 {% block body %}
 <div class="center">
-  {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}{% set nv = documents|selectattr('kind', 'equalto', 'vms')|list|length %}
+  {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}{% set nv = documents|selectattr('kind', 'equalto', 'vms')|list|vm_groups|length %}
   <div class="cover{{ ' has-cover' if folder.cover }}" style="--tint: {{ spine(folder.id) }}">
     {% if folder.cover %}<img src="{{ folder.cover }}" alt="">{% endif %}
     {% if can_edit(folder.id) %}
@@ -65,7 +65,7 @@
   <nav class="jump" aria-label="In this folder">
     <a href="{{ url_for('folder_section', fid=folder.id, section='doc') }}"><span class="jumpicon doc">{{ icon('doc') }}</span><b>Documentation</b><small>{{ nd }} file{{ '' if nd == 1 else 's' }}</small></a>
     <a href="{{ url_for('folder_section', fid=folder.id, section='slides') }}"><span class="jumpicon slides">{{ icon('slides') }}</span><b>Slides</b><small>{{ ns }} deck{{ '' if ns == 1 else 's' }}</small></a>
-    <a href="{{ url_for('folder_section', fid=folder.id, section='vms') }}"><span class="jumpicon">{{ icon('disc') }}</span><b>VMs</b><small>{{ nv }} image{{ '' if nv == 1 else 's' }}</small></a>
+    <a href="{{ url_for('folder_section', fid=folder.id, section='vms') }}"><span class="jumpicon">{{ icon('disc') }}</span><b>VMs</b><small>{{ nv }} VM{{ '' if nv == 1 else 's' }}</small></a>
   </nav>
 </div>
 <aside class="right">
