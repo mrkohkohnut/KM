@@ -329,6 +329,12 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .vmfile .grip { display: flex; padding: 0 2px; color: var(--faint); cursor: grab; opacity: 0; transition: opacity .15s var(--ease); }
 .vmfile:hover .grip, .vmfile:focus-within .grip { opacity: 1; }
 .vmfile.moving { opacity: .4; }
+.vmfile .pick { accent-color: var(--accent); margin: 0 2px 0 8px; opacity: 0; cursor: pointer; transition: opacity .15s var(--ease); }
+.vmfile:hover .pick, .vmfile .pick:focus-visible, .vmfile .pick:checked, .picking .vmfile .pick { opacity: 1; }
+.vmfile.selected { background: var(--accent-soft); border-radius: var(--r-ctl); }
+.selbar { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; margin: 4px 0 8px; border-radius: var(--r-ctl); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 4px 16px rgb(0 0 0 / .08); font-size: 14px; }
+.selbar[hidden] { display: none; }
+.selbar select { width: auto; }
 .newvm { display: flex; align-items: center; gap: 8px; padding: 8px; margin: 4px 0; border-radius: var(--r-ctl); background: var(--raised); }
 .newvm[hidden] { display: none; }
 .newvm input { flex: 1; min-width: 0; }

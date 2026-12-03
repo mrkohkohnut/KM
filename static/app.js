@@ -125,28 +125,74 @@ document.querySelectorAll('.upload-form input[type=file]').forEach(input => inpu
 // VMs: files in the list can be dragged onto a folder (or out of one, onto the list), and files from the PC
 // dropped onto a folder are uploaded into it.
 const MOVE = 'text/x-km-move';
-let moving = null;
-document.querySelectorAll('.vmfile[data-move]').forEach(row => {
-  row.addEventListener('dragstart', e => {
-    moving = row;
-    e.dataTransfer.setData(MOVE, row.dataset.move);
-    e.dataTransfer.effectAllowed = 'move';
-    row.classList.add('moving');
-  });
-  row.addEventListener('dragend', () => { row.classList.remove('moving'); moving = null; });
-});
-function moveTo(url, vm) {
-  const fd = new FormData();
-  fd.append('vm', vm);
-  fetch(url, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } })
-    .then(r => { if (!r.ok) alert('Moving failed (' + r.status + ').'); location.reload(); });
+let moving = [];  // the rows being dragged
+// Selecting several files: tick their boxes, or Ctrl-click (one more) / Shift-click (a range) on the rows.
+const vmRows = [...document.querySelectorAll('.vmfile[data-move]')];
+const selected = () => vmRows.filter(r => r.querySelector('.pick').checked);
+let lastPicked = null;
+function showSelection() {
+  const bar = document.querySelector('.selbar'), n = selected().length;
+  vmRows.forEach(r => r.classList.toggle('selected', r.querySelector('.pick').checked));
+  if (!bar) return;
+  bar.hidden = !n;
+  bar.closest('.docs').classList.toggle('picking', n > 0);
+  bar.querySelector('[data-selcount]').textContent = n + (n === 1 ? ' file' : ' files') + ' selected';
 }
+function pick(row, range) {
+  if (range && lastPicked) {
+    const [a, b] = [vmRows.indexOf(lastPicked), vmRows.indexOf(row)].sort((x, y) => x - y);
+    vmRows.slice(a, b + 1).forEach(r => { r.querySelector('.pick').checked = true; });
+  } else row.querySelector('.pick').checked = !row.querySelector('.pick').checked;
+  lastPicked = row;
+  showSelection();
+}
+vmRows.forEach(row => {
+  row.querySelector('.pick').addEventListener('click', e => {
+    e.target.checked = !e.target.checked;  // pick() toggles it back, and handles Shift
+    pick(row, e.shiftKey);
+  });
+  row.addEventListener('click', e => {
+    if (e.target.closest('.pick, form')) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || selected().length && !e.target.closest('.iconbtn')) {
+      e.preventDefault();  // with files selected, clicking a row selects it instead of downloading it
+      pick(row, e.shiftKey);
+    }
+  });
+  row.addEventListener('dragstart', e => {
+    moving = row.querySelector('.pick').checked ? selected() : [row];
+    e.dataTransfer.setData(MOVE, JSON.stringify(moving.map(r => r.dataset.move)));
+    e.dataTransfer.effectAllowed = 'move';
+    moving.forEach(r => r.classList.add('moving'));
+  });
+  row.addEventListener('dragend', () => { moving.forEach(r => r.classList.remove('moving')); moving = []; });
+});
+async function moveTo(urls, vm) {
+  for (const url of urls) {
+    const fd = new FormData();
+    fd.append('vm', vm);
+    const r = await fetch(url, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } });
+    if (!r.ok) { alert('Moving failed (' + r.status + ').'); break; }
+  }
+  location.reload();
+}
+document.querySelectorAll('.selbar').forEach(bar => {
+  bar.querySelector('[data-clearsel]').onclick = () => { vmRows.forEach(r => { r.querySelector('.pick').checked = false; }); showSelection(); };
+  bar.querySelector('[data-moveto]').onchange = e => {
+    if (e.target.value) moveTo(selected().map(r => r.dataset.move), e.target.value === '/' ? '' : e.target.value);
+  };
+  bar.querySelector('[data-delsel]').onclick = async () => {
+    const rows = selected();
+    if (!confirm(`Delete ${rows.length} file${rows.length === 1 ? '' : 's'}? They are deleted from PC1 too.`)) return;
+    for (const r of rows) await fetch(r.querySelector('form[data-confirm]').action, { method: 'POST' });
+    location.reload();
+  };
+});
 document.querySelectorAll('.vmfolder[data-vm]').forEach(folder => {
   let opener;
   folder.addEventListener('dragover', e => {
     const types = e.dataTransfer.types;
     if (!types.includes('Files') && !types.includes(MOVE)) return;
-    if (moving && folder.contains(moving)) return;  // already in this folder
+    if (moving.length && moving.every(r => folder.contains(r))) return;  // already in this folder
     e.preventDefault();
     e.stopPropagation();
     e.dataTransfer.dropEffect = types.includes(MOVE) ? 'move' : 'copy';
@@ -165,7 +211,7 @@ document.querySelectorAll('.vmfolder[data-vm]').forEach(folder => {
     folder.classList.remove('dropping');
     clearTimeout(opener); opener = null;
     const card = folder.closest('[data-upload]');
-    if (e.dataTransfer.types.includes(MOVE)) return moveTo(e.dataTransfer.getData(MOVE), folder.dataset.vm);
+    if (e.dataTransfer.types.includes(MOVE)) return moveTo(JSON.parse(e.dataTransfer.getData(MOVE)), folder.dataset.vm);
     const files = await droppedFiles(e.dataTransfer);
     if (files.length) upload(card, card.dataset.upload, files, folder.dataset.vm);
   });
@@ -214,7 +260,7 @@ document.querySelectorAll('[data-newvm]').forEach(btn => btn.addEventListener('c
 document.querySelectorAll('.docs[data-upload], #resources[data-upload]').forEach(card => {
   card.addEventListener('dragover', e => {
     if (e.dataTransfer.types.includes(MOVE)) {  // out of a folder, onto the list itself
-      if (!moving?.closest('.vmfolder')) return;
+      if (!moving.some(r => r.closest('.vmfolder'))) return;
       e.preventDefault();
       return card.classList.add('dragging');
     }
@@ -227,7 +273,7 @@ document.querySelectorAll('.docs[data-upload], #resources[data-upload]').forEach
     if (e.dataTransfer?.types.includes(MOVE)) {
       e.preventDefault();
       card.classList.remove('dragging');
-      return moveTo(e.dataTransfer.getData(MOVE), '');
+      return moveTo(JSON.parse(e.dataTransfer.getData(MOVE)), '');
     }
     if (!e.dataTransfer?.files.length) return;
     e.preventDefault();
