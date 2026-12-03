@@ -344,7 +344,11 @@ def home():
                              WHERE p.is_readme=0 OR (SELECT COUNT(*) FROM revisions WHERE page_id=p.id) > 1
                              ORDER BY p.updated_at DESC LIMIT 8""").fetchall()  # skips untouched new overviews
     aars = db().execute("SELECT * FROM aar_entries ORDER BY id DESC LIMIT 4").fetchall()
-    return render_template("home.html", folders=folders, recent=recent, aars=aars)
+    thumbs = {}  # each folder's network diagram (first sheet) for its card
+    for r in db().execute("SELECT folder_id, html FROM pages WHERE is_readme=1"):
+        found = re.search(r'<img[^>]*\bsrc="([^"]+)"', overview_sections(r["html"])["diagram"])
+        thumbs[r["folder_id"]] = found.group(1) if found else None
+    return render_template("home.html", folders=folders, recent=recent, aars=aars, thumbs=thumbs, tree=explorer())
 
 
 def all_folders():

@@ -1,48 +1,56 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block layout %}duo{% endblock %}
+{% block title %}Home{% endblock %}{% block layout %}inspector{% endblock %}
 {% block body %}
 <div class="center">
-  <div class="titlebar">
-    <h1 class="large grow">Folders</h1>
+  <header class="pagehead">
+    <div class="grow">
+      <h1 class="display">Folders</h1>
+      <p class="sub">Each folder is one network: its diagram, documentation, slides, resources and reflections.</p>
+    </div>
     {% if is_admin() %}
-    <form method="post" action="/folders" class="inline">
-      <input name="name" placeholder="New folder name" required aria-label="New folder name"><button>{{ icon('plus') }}Add folder</button>
-    </form>
+    <details class="addfolder">
+      <summary class="button">{{ icon('plus') }}New folder</summary>
+      <form method="post" action="/folders" class="inline">
+        <input name="name" placeholder="Folder name" required aria-label="Folder name"><button>Create</button>
+      </form>
+    </details>
     {% endif %}
-  </div>
-  {% if folders %}
-  <ul class="tiles">
-    {% for f in folders %}
+  </header>
+  {% if tree %}
+  <ul class="wall">
+    {% for f in tree %}
     <li style="--tint: {{ spine(f.id) }}">
       <a href="{{ url_for('folder', fid=f.id) }}">
-        <span class="bigfolder">{{ icon('folder') }}</span>
-        <strong>{{ f.name }}</strong>
-        <small>{{ f.n or 0 }} file{{ '' if f.n == 1 else 's' }}{% if f.last %}, updated {{ (f.last|when).split(',')[0] }}{% endif %}</small>
+        <span class="thumb">{% if thumbs.get(f.id) %}<img src="{{ thumbs[f.id] }}" alt="" loading="lazy">{% else %}<span class="nodiagram">No diagram yet</span>{% endif %}</span>
+        <span class="walltext">
+          <span class="wallname"><span class="tinted">{{ icon('folder') }}</span>{{ f.name }}</span>
+          <small>{{ f.doc|length }} document{{ '' if f.doc|length == 1 else 's' }}, {{ f.slides|length }} slide deck{{ '' if f.slides|length == 1 else 's' }}, {{ f.reflections }} reflection{{ '' if f.reflections == 1 else 's' }}</small>
+        </span>
       </a>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <div class="empty-card"><p>{% if is_admin() %}Add the first folder above. Each folder gets an overview page for its background and network diagram.{% else %}There are no folders yet. An admin needs to create one.{% endif %}</p></div>
+  <div class="emptystate"><p>{% if is_admin() %}Create the first folder with New folder. Each one gets an overview with a background and a network diagram.{% else %}There are no folders yet. An admin needs to create one.{% endif %}</p></div>
   {% endif %}
 </div>
 <aside class="right">
   <section>
     <h2>Latest AAR</h2>
-    <div class="group">
+    <div class="list">
       {% for e in aars %}
-      <a class="row" href="{{ url_for('aar_entry', eid=e.id) }}"><span class="rowtext"><span>{{ e.title }}</span><small>{{ e.author }}, {{ e.created_at|when }}</small></span><span class="chev">{{ icon('chev') }}</span></a>
-      {% else %}<div class="row"><span class="rowtext note">No entries yet.</span></div>{% endfor %}
+      <a href="{{ url_for('aar_entry', eid=e.id) }}"><b>{{ e.title }}</b><small>{{ e.author }}, {{ e.created_at|when }}</small></a>
+      {% else %}<p class="note">No entries yet.</p>{% endfor %}
     </div>
     <a class="more" href="/aar">Open the AAR log</a>
   </section>
   <section>
-    <h2>Recently updated</h2>
-    <div class="group">
+    <h2>Recently changed</h2>
+    <div class="list">
       {% for p in recent %}
-      <a class="row" href="{{ url_for('page', pid=p.id) }}"><span class="rowicon {{ 'info' if p.is_readme else 'doc' }}">{{ icon('info' if p.is_readme else 'doc') }}</span><span class="rowtext"><span>{{ p.folder ~ ' overview' if p.is_readme else p.title }}</span><small>{{ p.folder }}, by {{ p.updated_by }}</small></span></a>
-      {% else %}<div class="row"><span class="rowtext note">Nothing yet.</span></div>{% endfor %}
+      <a href="{{ url_for('page', pid=p.id) }}"><b>{{ p.folder ~ ' overview' if p.is_readme else p.title }}</b><small>{{ p.folder }}, by {{ p.updated_by }}</small></a>
+      {% else %}<p class="note">Nothing yet.</p>{% endfor %}
     </div>
   </section>
 </aside>

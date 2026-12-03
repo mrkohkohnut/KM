@@ -1,8 +1,6 @@
 {# Left-hand file tree like VS Code's Explorer. Expects: open_folder (id), current ('folder', 'doc:5', 'page:3'). #}
 {% from "_icons.html" import icon %}
-<aside class="left explorer-side">
-  <h2>Explorer</h2>
-  <nav class="explorer" aria-label="Folders and files">
+<nav class="explorer" aria-label="Folders and files">
     {% for f in explorer() %}
     {% set here = f.id == open_folder %}
     <details class="tree-folder" data-key="f{{ f.id }}" {% if here %}open{% endif %} style="--tint: {{ spine(f.id) }}">
@@ -37,5 +35,4 @@
       </div>
     </details>
     {% else %}<p class="note">No folders yet.</p>{% endfor %}
-  </nav>
-</aside>
+</nav>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_aar.html" import points_table %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ e.title }}{% endblock %}{% block layout %}wide{% endblock %}
+{% block title %}{{ e.title }}{% endblock %}{% block layout %}page{% endblock %}
 {% block crumbs %}<nav class="crumbs" aria-label="Breadcrumb"><a href="/aar">AAR log</a><span class="sep" aria-hidden="true">{{ icon('chev') }}</span><span aria-current="page">{{ e.title }}</span></nav>{% endblock %}
 {% block body %}
 <article class="card aar">

@@ -86,3 +86,12 @@ document.querySelectorAll('.explorer details[data-key]').forEach(d => {
     try { localStorage.setItem(TREE_KEY, JSON.stringify(treeOpen)); } catch {}
   });
 });
+
+// Narrow screens: the menu button slides the sidebar in; clicking outside closes it.
+const navToggle = document.querySelector('.navtoggle');
+const setNav = open => { document.body.classList.toggle('nav-open', open); navToggle?.setAttribute('aria-expanded', String(open)); };
+navToggle?.addEventListener('click', () => setNav(!document.body.classList.contains('nav-open')));
+document.addEventListener('click', e => {
+  if (document.body.classList.contains('nav-open') && !e.target.closest('#sidebar, .navtoggle')) setNav(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setNav(false); });

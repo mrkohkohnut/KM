@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ d.name }}{% endblock %}{% block layout %}docpage{% endblock %}
+{% block title %}{{ d.name }}{% endblock %}{% block layout %}full{% endblock %}
+{% block tree %}{% with open_folder = d.folder_id, current = 'doc:' ~ d.id %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
 {% block body %}
-{% with open_folder = d.folder_id, current = 'doc:' ~ d.id %}{% include "_explorer.html" %}{% endwith %}
 <div class="docmain-area">
 <div class="docbar">
   <a class="button plain" href="{{ url_for('folder_section', fid=d.folder_id, section=d.kind) }}">Back to {{ 'Documentation' if d.kind == 'doc' else 'Slides' }}</a>

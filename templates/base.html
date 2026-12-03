@@ -4,39 +4,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Folders{% endblock %} – KM</title>
+<title>{% block title %}Home{% endblock %} – KM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wdth,wght@0,75..100,400..700;1,75..100,400..700&display=swap">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-<header class="topbar">
-  <a class="brand" href="/" aria-label="KM home"><span class="brandmark" aria-hidden="true">{{ icon('folder') }}</span>KM</a>
-  {% if g.user %}
-  {% set ep = request.endpoint %}
-  <nav class="segmented" aria-label="Main">
-    <a href="/" {% if ep in ('home', 'folder', 'page', 'edit', 'history', 'revision') %}aria-current="page"{% endif %}>Folders</a>
-    <a href="/aar" {% if ep in ('aar', 'aar_entry') %}aria-current="page"{% endif %}>AAR</a>
-    {% if is_admin() %}<a href="/admin" {% if ep == 'admin' %}aria-current="page"{% endif %}>Admin</a>{% endif %}
+<body class="{{ 'shell' if g.user else 'bare' }}">
+{% if g.user %}
+{% set ep = request.endpoint %}
+<aside class="sidebar" id="sidebar" aria-label="Navigation">
+  <a class="brand" href="/"><span class="brandmark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="12" cy="18" r="2.6"/><path d="M8.4 7.9 10.6 16M15.8 7.8 13.4 16M8.6 6.8h6.8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>KM</a>
+  <nav class="mainnav" aria-label="Main">
+    <a href="/" {% if ep == 'home' %}aria-current="page"{% endif %}>{{ icon('home') }}Home</a>
+    <a href="/aar" {% if ep in ('aar', 'aar_entry', 'aar_new', 'aar_edit') %}aria-current="page"{% endif %}>{{ icon('log') }}AAR log</a>
+    {% if is_admin() %}<a href="/admin" {% if ep == 'admin' %}aria-current="page"{% endif %}>{{ icon('person') }}Admin</a>{% endif %}
   </nav>
-  <form class="search" action="/search" role="search">
-    {{ icon('search') }}
-    <input name="q" type="search" placeholder="Search" value="{{ request.args.q or '' }}" aria-label="Search pages and AARs">
-  </form>
-  <a class="user" href="/who" title="Switch user">
+  <div class="treebox">
+    <h2>Folders</h2>
+    {% block tree %}{% with open_folder = None, current = '' %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
+  </div>
+  <a class="me" href="/who" title="Switch user">
     <span class="avatar" aria-hidden="true">{{ (g.user.display_name or g.user.name)[:1]|upper }}</span>
-    <span class="username">{{ g.user.name }}{% if is_admin() and g.user.name != 'admin' %} <em>Admin</em>{% endif %}</span>
+    <span class="me-text"><b>{{ g.user.name }}</b><small>{{ 'Admin' if is_admin() else ('Group ' ~ g.user.batch_id|upper if g.user.batch_id else 'Signed in') }}</small></span>
+    {{ icon('swap') }}
   </a>
+</aside>
+{% endif %}
+<div class="workspace">
+  {% if g.user %}
+  <header class="toolbar">
+    <button type="button" class="navtoggle" aria-controls="sidebar" aria-expanded="false" aria-label="Show navigation">{{ icon('menu') }}</button>
+    {% block crumbs %}<nav class="crumbs" aria-label="Breadcrumb"><span aria-current="page">{{ self.title() }}</span></nav>{% endblock %}
+    <form class="search" action="/search" role="search">
+      {{ icon('search') }}
+      <input name="q" type="search" placeholder="Search pages and AARs" value="{{ request.args.q or '' }}" aria-label="Search pages and AARs">
+    </form>
+  </header>
   {% endif %}
-</header>
-{% block crumbs %}{% endblock %}
-<main class="{% block layout %}single{% endblock %}">
-  {% with msgs = get_flashed_messages() %}{% if msgs %}
-  <div class="flashes" role="status">{% for m in msgs %}<p>{{ m }}</p>{% endfor %}</div>
-  {% endif %}{% endwith %}
-  {% block body %}{% endblock %}
-</main>
+  <main class="{% block layout %}page{% endblock %}">
+    {% with msgs = get_flashed_messages() %}{% if msgs %}
+    <div class="flashes" role="status">{% for m in msgs %}<p>{{ m }}</p>{% endfor %}</div>
+    {% endif %}{% endwith %}
+    {% block body %}{% endblock %}
+  </main>
+</div>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>

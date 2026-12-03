@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}{{ ('Editing ' ~ (page.title if not page.is_readme else 'overview')) if page else 'New page' }}{% endblock %}{% block layout %}wide{% endblock %}
+{% block title %}{{ ('Editing ' ~ (page.title if not page.is_readme else 'overview')) if page else 'New page' }}{% endblock %}{% block layout %}page{% endblock %}
+{% block tree %}{% with open_folder = folder_id, current = ('page:' ~ page.id) if page else 'folder' %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
 {% block body %}
 <form method="post" class="editor-form">
   <div class="titlebar">

@@ -1,49 +1,57 @@
-{% extends "base.html" %}{% block title %}{{ folder.name }}{% endblock %}{% block layout %}tri{% endblock %}
+{% extends "base.html" %}{% block title %}{{ folder.name }}{% endblock %}{% block layout %}inspector{% endblock %}
 {% from "_icons.html" import icon %}
 {% block crumbs %}{% with items = [(folder.name, None)] %}{% include "_crumbs.html" %}{% endwith %}{% endblock %}
+{% block tree %}{% with open_folder = folder.id, current = 'folder' %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
 {% block body %}
-{% with open_folder = folder.id, current = 'folder' %}{% include "_explorer.html" %}{% endwith %}
 <div class="center">
-  <div class="titlebar" style="--tint: {{ spine(folder.id) }}">
-    <span class="bigfolder">{{ icon('folder') }}</span>
+  {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}
+  <header class="pagehead" style="--tint: {{ spine(folder.id) }}">
+    <span class="headicon">{{ icon('folder') }}</span>
     <div class="grow">
-      <h1>{{ folder.name }}</h1>
-      {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}
-      <p class="sub">{{ nd }} document{{ '' if nd == 1 else 's' }}, {{ ns }} slide deck{{ '' if ns == 1 else 's' }}, {{ reflections|length }} reflection{{ '' if reflections|length == 1 else 's' }}</p>
+      <h1 class="display">{{ folder.name }}</h1>
+      <p class="sub">Overview last changed {{ readme.updated_at|when }} by {{ readme.updated_by }}</p>
     </div>
-  </div>
+    <a class="button plain" href="{{ url_for('history', pid=readme.id) }}">{{ icon('clock') }}History</a>
+  </header>
 
-  <article class="card content overview">
-    <div class="cardhead">
-      <h2>{{ icon('info') }}Overview</h2>
-      <a class="button plain" href="{{ url_for('history', pid=readme.id) }}">History</a>
+  {% set key = 'diagram' %}
+  <section class="ov-section canvas" id="diagram" style="--tint: {{ spine(folder.id) }}" data-folder="{{ folder.id }}" data-empty="{{ '' if sections.diagram else '1' }}"
+           {% if can_edit(folder.id) %}data-save="{{ url_for('save_section', fid=folder.id, key='diagram') }}"{% endif %}>
+    <div class="ov-head">
+      <h2>Network diagram</h2>
+      {% if can_edit(folder.id) %}
+      <div class="ov-tools">
+        <button type="button" class="pen remove" title="Remove the network diagram" aria-label="Remove the network diagram" {% if not sections.diagram %}hidden{% endif %}>{{ icon('trash') }}</button>
+        <button type="button" class="pen" title="Import a draw.io file from your computer" aria-label="Import a draw.io file from your computer">{{ icon('plus') }}</button>
+        <input type="file" accept=".drawio,.xml,.png" hidden>
+      </div>
+      {% endif %}
     </div>
-    {% for key, title in SECTIONS.items() if key not in ('people', 'resources') %}
-    <section class="ov-section" id="{{ key }}" data-folder="{{ folder.id }}" data-empty="{{ '' if sections[key] else '1' }}"
-             {% if can_edit(folder.id) %}data-save="{{ url_for('save_section', fid=folder.id, key=key) }}"{% endif %}>
-      <div class="ov-head">
-        <h2>{{ title }}</h2>
-        {% if can_edit(folder.id) and key == 'diagram' %}
-        <div class="ov-tools">
-          <button type="button" class="pen remove" title="Remove the network diagram" aria-label="Remove the network diagram" {% if not sections[key] %}hidden{% endif %}>{{ icon('trash') }}</button>
-          <button type="button" class="pen" title="Import a draw.io file from your computer" aria-label="Import a draw.io file from your computer">{{ icon('plus') }}</button>
-          <input type="file" accept=".drawio,.xml,.png" hidden>
-        </div>
-        {% elif can_edit(folder.id) %}<button type="button" class="pen" title="Edit {{ title|lower }}" aria-label="Edit {{ title|lower }}">{{ icon('pencil') }}</button>{% endif %}
+    <div class="ov-body{{ ' editable' if can_edit(folder.id) }}" {% if can_edit(folder.id) and sections.diagram %}title="Click to edit in draw.io"{% endif %}>
+      {%- if sections.diagram %}{{ sections.diagram|safe }}
+      {%- elif can_edit(folder.id) %}
+      <div class="diagram-drop">
+        <p><b>Drop a .drawio file here</b>, or click + to choose one from your computer.</p>
+        <div class="inline"><button type="button" class="plain" data-new>Draw a new diagram</button></div>
       </div>
-      <div class="ov-body{{ ' editable' if key == 'diagram' and can_edit(folder.id) }}" {% if key == 'diagram' and can_edit(folder.id) and sections[key] %}title="Click to edit in draw.io"{% endif %}>
-        {%- if sections[key] %}{{ sections[key]|safe }}
-        {%- elif key == 'diagram' and can_edit(folder.id) %}
-        <div class="diagram-drop">
-          <p><b>Drop a .drawio file here</b>, or click + to choose one from your computer.</p>
-          <div class="inline"><button type="button" class="plain" data-new>Draw a new diagram</button></div>
-        </div>
-        {%- else %}<p class="note">{{ 'No diagram yet.' if key == 'diagram' else 'Nothing here yet.' }}</p>{% endif -%}
-      </div>
-    </section>
-    {% endfor %}
-  </article>
+      {%- else %}<p class="note">No network diagram yet.</p>{% endif -%}
+    </div>
+  </section>
 
+  <section class="ov-section prose" id="background" data-folder="{{ folder.id }}" data-empty="{{ '' if sections.background else '1' }}"
+           {% if can_edit(folder.id) %}data-save="{{ url_for('save_section', fid=folder.id, key='background') }}"{% endif %}>
+    <div class="ov-head">
+      <h2>Background</h2>
+      {% if can_edit(folder.id) %}<button type="button" class="pen" title="Edit background" aria-label="Edit background">{{ icon('pencil') }}</button>{% endif %}
+    </div>
+    <div class="ov-body">{{ sections.background|safe if sections.background else '<p class="note">Nothing here yet.</p>'|safe }}</div>
+  </section>
+
+  <nav class="jump" aria-label="In this folder">
+    <a href="{{ url_for('folder_section', fid=folder.id, section='doc') }}"><span class="jumpicon doc">{{ icon('doc') }}</span><b>Documentation</b><small>{{ nd }} file{{ '' if nd == 1 else 's' }}</small></a>
+    <a href="{{ url_for('folder_section', fid=folder.id, section='slides') }}"><span class="jumpicon slides">{{ icon('slides') }}</span><b>Slides</b><small>{{ ns }} deck{{ '' if ns == 1 else 's' }}</small></a>
+    <a href="{{ url_for('folder_section', fid=folder.id, section='reflections') }}"><span class="jumpicon refl">{{ icon('person') }}</span><b>Reflections</b><small>{{ reflections|length }} so far</small></a>
+  </nav>
 </div>
 <aside class="right">
   <section>
