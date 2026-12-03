@@ -6,7 +6,7 @@
   <header class="pagehead">
     <div class="grow">
       <h1 class="display">Folders</h1>
-      <p class="sub">Each folder is one network: its diagram, documentation, slides, resources and reflections.</p>
+      <p class="sub">Each folder holds one network: its background, diagram, documentation, slides, resources and reflections.</p>
     </div>
     {% if is_admin() %}
     <details class="addfolder">
@@ -22,7 +22,7 @@
     {% for f in tree %}
     <li style="--tint: {{ spine(f.id) }}">
       <a href="{{ url_for('folder', fid=f.id) }}">
-        <span class="thumb">{% if thumbs.get(f.id) %}<img src="{{ thumbs[f.id] }}" alt="" loading="lazy">{% else %}<span class="nodiagram">No diagram yet</span>{% endif %}</span>
+        <span class="thumb{{ ' has-cover' if f.cover }}">{% if f.cover %}<img src="{{ f.cover }}" alt="" loading="lazy">{% else %}<span class="placeholder">{{ icon('folder') }}</span>{% endif %}</span>
         <span class="walltext">
           <span class="wallname"><span class="tinted">{{ icon('folder') }}</span>{{ f.name }}</span>
           <small>{{ f.doc|length }} document{{ '' if f.doc|length == 1 else 's' }}, {{ f.slides|length }} slide deck{{ '' if f.slides|length == 1 else 's' }}, {{ f.reflections }} reflection{{ '' if f.reflections == 1 else 's' }}</small>

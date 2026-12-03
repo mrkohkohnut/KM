@@ -81,6 +81,15 @@ sec = sqlite3.connect(km.DB_PATH).execute("SELECT id FROM folders WHERE name='Se
 page_html = c.get(f"/folder/{sec}").data
 assert page_html.count(b'class="pen"') == 3 and b"Done by" in page_html and b"<h2>Resources</h2>" in page_html
 assert page_html.index(b"Who can edit") < page_html.index(b"<h2>Done by</h2>") < page_html.index(b"<h2>Resources</h2>")  # side column
+# cover picture: an image chosen per folder, stored with the overview's files; removable
+assert c.post(f"/folder/{sec}/cover", data={"file": (io.BytesIO(b"x"), "notes.txt")}, content_type="multipart/form-data").status_code == 302
+assert sqlite3.connect(km.DB_PATH).execute("SELECT cover FROM folders WHERE id=?", (sec,)).fetchone()[0] is None  # not an image
+c.post(f"/folder/{sec}/cover", data={"file": (io.BytesIO(b"\x89PNG"), "team photo.png")}, content_type="multipart/form-data")
+cover = sqlite3.connect(km.DB_PATH).execute("SELECT cover FROM folders WHERE id=?", (sec,)).fetchone()[0]
+assert km.upload_path(cover) == km.UPLOADS / "Sections" / "Overview" / "Cover.png" and cover.encode() in c.get(f"/folder/{sec}").data
+assert cover.encode() in c.get("/").data  # shown on the home page card
+post(f"/folder/{sec}/cover", remove="1")
+assert sqlite3.connect(km.DB_PATH).execute("SELECT cover FROM folders WHERE id=?", (sec,)).fetchone()[0] is None
 # Resources: any file (e.g. a packet capture) or a link; stored as <folder>/Resources/<name>
 c.post(f"/folder/{sec}/resources", data={"file": (io.BytesIO(b"\xd4\xc3\xb2\xa1"), "capture 1.pcap")}, content_type="multipart/form-data")
 c.post(f"/folder/{sec}/resources", data={"file": (io.BytesIO(b"x"), "capture 1.pcap")}, content_type="multipart/form-data")

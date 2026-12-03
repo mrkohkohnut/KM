@@ -1,6 +1,6 @@
 /* KM: a lab knowledge base for network-analysis training.
-   One memorable thing: each folder's network diagram, shown on a dotted canvas (home wall, folder hero).
-   Everything else is a quiet desktop-app shell: sidebar, toolbar, content, inspector. */
+   Folders have a cover (a picture, or a dotted band in the folder's colour) and their network diagram on a
+   dotted canvas. Everything else is a quiet desktop-app shell: sidebar, toolbar, content, inspector. */
 
 :root {
   --ink: #15171c;
@@ -225,7 +225,7 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .explorer .ic-slides { color: #c26a00; display: flex; }
 .explorer .tree-folder + .tree-folder { margin-top: 2px; }
 
-/* ---------- the signature: network diagram on a dotted canvas ---------- */
+/* ---------- network diagram on a dotted canvas ---------- */
 .ov-section { position: relative; }
 .ov-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ov-tools { display: flex; gap: 4px; }
@@ -260,6 +260,24 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .diagram-start { background: var(--accent-soft); border-radius: var(--r-card); padding: 14px 16px; margin-top: 8px; }
 .diagram-start p { margin: 0 0 10px; }
 
+/* folder cover: a picture people choose, or a band in the folder's colour */
+.cover { position: relative; height: 112px; margin: -6px 0 0; border-radius: var(--r-canvas); overflow: hidden; border: 1px solid var(--line);
+  background-color: color-mix(in srgb, var(--tint) 9%, var(--raised));
+  background-image: radial-gradient(color-mix(in srgb, var(--tint) 40%, transparent) 1.1px, transparent 1.5px); background-size: 18px 18px; }
+.cover.has-cover { height: 220px; background: var(--raised); }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-tools { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; }
+.cover:hover .cover-tools, .cover:focus-within .cover-tools, .cover:not(.has-cover) .cover-tools { opacity: 1; }
+@media (hover: none) { .cover-tools { opacity: 1; } }
+.cover-tools form { margin: 0; }
+.cover-tools .button, .cover-tools button { height: 30px; padding: 0 11px; font-size: 13px; background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.pagehead.under-cover { margin-top: -30px; padding-left: 18px; position: relative; }
+.pagehead.under-cover .headicon { align-self: flex-start; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px;
+  background: var(--page); box-shadow: 0 0 0 1px var(--line); }
+.pagehead.under-cover .headicon .ic { width: 38px; height: 38px; }
+.pagehead.under-cover .grow { padding-top: 34px; }
+
 /* background and other prose sections */
 .prose { max-width: 70ch; margin-bottom: 30px; }
 .prose .ov-head h2 { font-size: 19px; }
@@ -289,12 +307,14 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .wall a { display: flex; flex-direction: column; height: 100%; border-radius: var(--r-canvas); border: 1px solid var(--line); background: var(--surface);
   color: var(--ink); overflow: hidden; transition: border-color .15s, box-shadow .15s; }
 .wall a:hover { text-decoration: none; border-color: color-mix(in srgb, var(--tint) 40%, var(--line)); box-shadow: 0 8px 24px rgba(21, 23, 28, .07); }
-.wall .thumb { display: grid; place-items: center; height: 190px; padding: 18px; background-color: var(--raised);
-  background-image: radial-gradient(color-mix(in srgb, var(--tint) 45%, var(--dot)) 1.1px, transparent 1.5px);
-  background-size: 16px 16px; border-bottom: 1px solid var(--line); }
-.wall .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; mix-blend-mode: multiply; }
-@media (prefers-color-scheme: dark) { .wall .thumb img { mix-blend-mode: normal; background: #fff; border-radius: 8px; padding: 4px; } }
-.wall .nodiagram { font-size: 13px; color: var(--muted); background: var(--raised); padding: 4px 10px; border-radius: 99px; box-shadow: 0 0 0 1px var(--line); }
+.wall .thumb { display: grid; place-items: center; height: 170px; border-bottom: 1px solid var(--line);
+  background-color: color-mix(in srgb, var(--tint) 9%, var(--raised));
+  background-image: radial-gradient(color-mix(in srgb, var(--tint) 40%, transparent) 1.1px, transparent 1.5px); background-size: 16px 16px; }
+.wall .thumb.has-cover { background: var(--raised); }
+.wall .thumb img { width: 100%; height: 100%; object-fit: cover; }
+.wall .thumb .placeholder { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line); color: var(--tint); }
+.wall .thumb .placeholder .ic { width: 36px; height: 36px; }
 .walltext { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px 16px; }
 .wallname { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 650; font-stretch: 88%; letter-spacing: -.015em; }
 .wallname .tinted { color: var(--tint); display: flex; }

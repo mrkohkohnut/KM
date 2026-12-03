@@ -5,7 +5,22 @@
 {% block body %}
 <div class="center">
   {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}
-  <header class="pagehead" style="--tint: {{ spine(folder.id) }}">
+  <div class="cover{{ ' has-cover' if folder.cover }}" style="--tint: {{ spine(folder.id) }}">
+    {% if folder.cover %}<img src="{{ folder.cover }}" alt="">{% endif %}
+    {% if can_edit(folder.id) %}
+    <div class="cover-tools">
+      <form method="post" action="{{ url_for('folder_cover', fid=folder.id) }}" enctype="multipart/form-data" class="upload-form">
+        <label class="button plain">{{ icon('upload') }}{{ 'Change cover' if folder.cover else 'Add cover' }}<input type="file" name="file" accept=".png,.jpg,.jpeg,.gif,.webp" hidden></label>
+      </form>
+      {% if folder.cover %}
+      <form method="post" action="{{ url_for('folder_cover', fid=folder.id) }}" data-confirm="Remove the cover picture?">
+        <input type="hidden" name="remove" value="1"><button class="plain">Remove</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  <header class="pagehead under-cover" style="--tint: {{ spine(folder.id) }}">
     <span class="headicon">{{ icon('folder') }}</span>
     <div class="grow">
       <h1 class="display">{{ folder.name }}</h1>
@@ -13,6 +28,15 @@
     </div>
     <a class="button plain" href="{{ url_for('history', pid=readme.id) }}">{{ icon('clock') }}History</a>
   </header>
+
+  <section class="ov-section prose" id="background" data-folder="{{ folder.id }}" data-empty="{{ '' if sections.background else '1' }}"
+           {% if can_edit(folder.id) %}data-save="{{ url_for('save_section', fid=folder.id, key='background') }}"{% endif %}>
+    <div class="ov-head">
+      <h2>Background</h2>
+      {% if can_edit(folder.id) %}<button type="button" class="pen" title="Edit background" aria-label="Edit background">{{ icon('pencil') }}</button>{% endif %}
+    </div>
+    <div class="ov-body">{{ sections.background|safe if sections.background else '<p class="note">Nothing here yet.</p>'|safe }}</div>
+  </section>
 
   {% set key = 'diagram' %}
   <section class="ov-section canvas" id="diagram" style="--tint: {{ spine(folder.id) }}" data-folder="{{ folder.id }}" data-empty="{{ '' if sections.diagram else '1' }}"
@@ -36,15 +60,6 @@
       </div>
       {%- else %}<p class="note">No network diagram yet.</p>{% endif -%}
     </div>
-  </section>
-
-  <section class="ov-section prose" id="background" data-folder="{{ folder.id }}" data-empty="{{ '' if sections.background else '1' }}"
-           {% if can_edit(folder.id) %}data-save="{{ url_for('save_section', fid=folder.id, key='background') }}"{% endif %}>
-    <div class="ov-head">
-      <h2>Background</h2>
-      {% if can_edit(folder.id) %}<button type="button" class="pen" title="Edit background" aria-label="Edit background">{{ icon('pencil') }}</button>{% endif %}
-    </div>
-    <div class="ov-body">{{ sections.background|safe if sections.background else '<p class="note">Nothing here yet.</p>'|safe }}</div>
   </section>
 
   <nav class="jump" aria-label="In this folder">

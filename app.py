@@ -36,7 +36,7 @@ IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
-CREATE TABLE IF NOT EXISTS folders(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS folders(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, cover TEXT);
 CREATE TABLE IF NOT EXISTS pages(
   id INTEGER PRIMARY KEY, folder_id INTEGER NOT NULL REFERENCES folders(id),
   title TEXT NOT NULL, html TEXT NOT NULL DEFAULT '', updated_by TEXT, updated_at TEXT,
@@ -184,6 +184,8 @@ def init_data():
         # upgrade databases created before folder overviews existed
         if "is_readme" not in [r["name"] for r in c.execute("PRAGMA table_info(pages)")]:
             c.execute("ALTER TABLE pages ADD COLUMN is_readme INTEGER NOT NULL DEFAULT 0")
+        if "cover" not in [r["name"] for r in c.execute("PRAGMA table_info(folders)")]:
+            c.execute("ALTER TABLE folders ADD COLUMN cover TEXT")  # the folder's cover picture (URL)
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_overview_per_folder ON pages(folder_id) WHERE is_readme=1")
         for r in c.execute("SELECT id FROM folders WHERE id NOT IN (SELECT folder_id FROM pages WHERE is_readme=1)").fetchall():
             write_page(c, None, r["id"], "Overview", README_TEMPLATE, "KM", is_readme=1)
@@ -344,11 +346,7 @@ def home():
                              WHERE p.is_readme=0 OR (SELECT COUNT(*) FROM revisions WHERE page_id=p.id) > 1
                              ORDER BY p.updated_at DESC LIMIT 8""").fetchall()  # skips untouched new overviews
     aars = db().execute("SELECT * FROM aar_entries ORDER BY id DESC LIMIT 4").fetchall()
-    thumbs = {}  # each folder's network diagram (first sheet) for its card
-    for r in db().execute("SELECT folder_id, html FROM pages WHERE is_readme=1"):
-        found = re.search(r'<img[^>]*\bsrc="([^"]+)"', overview_sections(r["html"])["diagram"])
-        thumbs[r["folder_id"]] = found.group(1) if found else None
-    return render_template("home.html", folders=folders, recent=recent, aars=aars, thumbs=thumbs, tree=explorer())
+    return render_template("home.html", folders=folders, recent=recent, aars=aars, tree=explorer())
 
 
 def all_folders():
@@ -553,6 +551,24 @@ def delete_page(pid):
     db().commit()
     flash(f"Deleted {p['title']!r}.")
     return redirect(url_for("folder", fid=p["folder_id"]))
+
+
+@app.post("/folder/<int:fid>/cover")
+def folder_cover(fid):
+    """Set (upload an image) or remove (remove=1) the folder's cover picture. The old picture stays on disk."""
+    f = get_or_404("SELECT * FROM folders WHERE id=?", fid)
+    require_edit(fid)
+    if request.form.get("remove"):
+        db().execute("UPDATE folders SET cover=NULL WHERE id=?", (fid,))
+    else:
+        pic = request.files.get("file")
+        if not pic or Path(pic.filename or "").suffix.lower() not in IMAGES:
+            flash("A cover picture must be a PNG, JPG, GIF or WebP image.")
+            return redirect(url_for("folder", fid=fid))
+        name = "Cover" + Path(pic.filename).suffix.lower()
+        db().execute("UPDATE folders SET cover=? WHERE id=?", (store(name, pic.save, f["name"], "Overview"), fid))
+    db().commit()
+    return redirect(url_for("folder", fid=fid))
 
 
 @app.post("/folder/<int:fid>/delete")
