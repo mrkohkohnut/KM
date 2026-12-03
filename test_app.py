@@ -208,7 +208,7 @@ assert c.post(f"/folder/{dfid}/documents/vms", data={"file": (io.BytesIO(b"D" * 
 assert (vmdir / "Switch" / "switch-disk1.vmdk").read_bytes() == b"D" * 10 and not list((vmdir / "Switch").glob("*(2)*"))
 page = c.get(f"/folder/{dfid}/vms").data.decode()
 assert page.count(">switch-disk1.vmdk<") == 1 and "Open in VMware" in page and 'id="vm-Switch"' in page
-r = c.get(f"/folder/{dfid}/vm/Switch.ova")
+r = c.get(f"/folder/{dfid}/vm/Switch/download")
 import tarfile as tf
 body = r.get_data()
 assert int(r.headers["Content-Length"]) == len(body) and "Switch.ova" in r.headers["Content-Disposition"]
@@ -232,11 +232,27 @@ assert not (vmdir / "Switch").exists() and (vmdir / "Core switch" / "switch.ovf"
 page = c.get(f"/folder/{dfid}/vms").data.decode()
 assert 'id="vm-Core switch"' in page and "IOS 15.2 core switch" in page and 'data-copy="cisco123"' in page and "1 login" in page
 sw = sqlite3.connect(km.DB_PATH).execute("SELECT id FROM documents WHERE name='switch.ovf'").fetchone()[0]
-assert c.get(f"/document/{sw}/download").status_code == 200 and c.get(f"/folder/{dfid}/vm/Core switch.ova").status_code == 200
+assert c.get(f"/document/{sw}/download").status_code == 200 and c.get(f"/folder/{dfid}/vm/Core switch/download").status_code == 200
 assert "switch.ovf" in page and ".km-vm.json" not in page  # the notes file isn't listed
 c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Firewall"})  # taken: refused
 assert (vmdir / "Core switch").exists()
 c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Switch", "description": "", "user": [], "password": []})
+# a VMware folder (.vmx): the whole folder as <vm>.tar, network settings and all; nothing to download in an empty one
+(vmdir / "Win10").mkdir()
+for n, data in (("Win10.vmx", b'ethernet0.connectionType = "custom"'), ("Win10.vmdk", b"V" * 700), ("Win10.nvram", b"N")):
+    (vmdir / "Win10" / n).write_bytes(data)
+(vmdir / "Win10" / ".km-vm.json").write_text("{}")
+r = c.get(f"/folder/{dfid}/vm/Win10/download")
+body = r.get_data()
+assert int(r.headers["Content-Length"]) == len(body) and "Win10.tar" in r.headers["Content-Disposition"]
+t = tf.open(fileobj=io.BytesIO(body))
+assert sorted(t.getnames()) == ["Win10/Win10.nvram", "Win10/Win10.vmdk", "Win10/Win10.vmx"]
+assert t.extractfile("Win10/Win10.vmx").read().startswith(b"ethernet0")
+assert "Download VM" in c.get(f"/folder/{dfid}/vms").data.decode()
+assert c.get(f"/folder/{dfid}/vm/Firewall/download").status_code == 404
+# disks of 8 GB and more fit (GNU size field), and Content-Length still matches the headers
+big = tf.TarInfo("x/" + "d" * 120 + ".vmdk"); big.size = 9 * 1024 ** 3
+assert len(big.tobuf(tf.GNU_FORMAT)) % 512 == 0
 post(f"/folder/{dfid}/vm/Switch/delete")
 assert not (vmdir / "Switch").exists() and "switch.ovf" not in c.get(f"/folder/{dfid}/vms").data.decode()
 

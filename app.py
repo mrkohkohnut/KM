@@ -849,7 +849,7 @@ def vm_groups(docs, folder=None):
     for d in docs:
         groups.setdefault(vm_of(d["url"]) or "\0" + str(d["id"]), []).append(d)
     return sorted(({"vm": "" if k.startswith("\0") else k, "files": fs, "size": sum(f["size"] or 0 for f in fs),
-                    "ovf": any(ext(f["name"]) == "ovf" for f in fs),
+                    "ovf": any(ext(f["name"]) == "ovf" for f in fs), "vmx": any(ext(f["name"]) == "vmx" for f in fs),
                     **({"notes": vm_notes(vm_dir(folder, k))} if folder and not k.startswith("\0") else {})}
                    for k, fs in groups.items()),
                   key=lambda g: (not g["vm"], (g["vm"] or g["files"][0]["name"]).lower()))  # folders first
@@ -858,33 +858,43 @@ def vm_groups(docs, folder=None):
 app.jinja_env.filters["vm_groups"] = vm_groups
 
 
-@app.route("/folder/<int:fid>/vm/<vm>.ova")
-def vm_ova(fid, vm):
-    """A VM folder (.ovf, .mf, .vmdk) as one .ova, streamed: opening the download imports it into VMware.
-    An .ova is a plain tar with the .ovf first, then the manifest, then the disks the .ovf names."""
+@app.route("/folder/<int:fid>/vm/<vm>/download")
+def vm_download(fid, vm):
+    """A VM folder as one file, streamed (nothing extra is stored on PC1):
+    - with a .vmx (a VMware VM folder, network adapters and all): <vm>.tar of the whole folder; extract it and
+      double-click the .vmx.
+    - else with an .ovf: <vm>.ova (a tar with the .ovf first, then the manifest, then the disks the .ovf names);
+      opening it imports the VM into VMware."""
     where = vm_dir(get_or_404("SELECT name FROM folders WHERE id=?", fid)["name"], vm)
-    ovf = next(where.glob("*.ovf"), None) if where.is_dir() else None
-    if not ovf:
+    files = sorted(p for p in where.iterdir() if p.is_file() and not p.name.startswith(".")) if where.is_dir() else []
+    ovf = next((p for p in files if ext(p.name) == "ovf"), None)
+    if any(ext(p.name) == "vmx" for p in files):
+        members, suffix = [(f"{where.name}/{p.name}", p) for p in files], "tar"
+    elif ovf:
+        names = [ovf.name, *(p.name for p in files if ext(p.name) in ("mf", "cert"))]
+        names += [n for n in dict.fromkeys(re.findall(r'href="([^"]+)"', ovf.read_text(errors="replace"))) if n not in names]
+        members, suffix = [(n, where / safe_name(n)) for n in names if (where / safe_name(n)).is_file()], "ova"
+    else:
         abort(404)
-    names = [ovf.name, *(p.name for p in where.iterdir() if ext(p.name) in ("mf", "cert"))]
-    names += [n for n in dict.fromkeys(re.findall(r'href="([^"]+)"', ovf.read_text(errors="replace"))) if n not in names]
-    members = [where / safe_name(n) for n in names if (where / safe_name(n)).is_file()]
-    size = sum(512 + -(-p.stat().st_size // 512) * 512 for p in members) + 1024
+    headers = []
+    for name, p in members:
+        info = tarfile.TarInfo(name)
+        info.size, info.mtime = p.stat().st_size, int(p.stat().st_mtime)
+        headers.append(info.tobuf(tarfile.GNU_FORMAT))  # GNU: disks of 8 GB and more, and long names, fit
+    size = sum(len(h) + -(-p.stat().st_size // 512) * 512 for h, (_, p) in zip(headers, members)) + 1024
 
     def stream():
-        for p in members:
-            info = tarfile.TarInfo(p.name)
-            info.size, info.mtime = p.stat().st_size, int(p.stat().st_mtime)
-            yield info.tobuf(tarfile.USTAR_FORMAT)
+        for h, (_, p) in zip(headers, members):
+            yield h
             with open(p, "rb") as fh:
                 while chunk := fh.read(1024 * 1024):
                     yield chunk
-            yield b"\0" * (-info.size % 512)
+            yield b"\0" * (-p.stat().st_size % 512)
         yield b"\0" * 1024
 
     return app.response_class(stream(), mimetype="application/octet-stream", headers={
         "Content-Length": str(size),
-        "Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(safe_name(vm))}.ova"})
+        "Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(where.name)}.{suffix}"})
 
 
 @app.post("/folder/<int:fid>/vm-folders")

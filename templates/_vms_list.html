@@ -38,7 +38,8 @@
               {% if g.notes.description %}<span class="vmdesc">{{ g.notes.description }}</span>{% endif %}
               <small>{% if g.files %}{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }} · {{ g.size|filesize }}{% else %}Empty{% endif %}{% if g.notes.logins %} · {{ g.notes.logins|length }} login{{ '' if g.notes.logins|length == 1 else 's' }}{% endif %}</small></span>
           </span>
-          {% if g.ovf %}<a class="button" href="{{ url_for('vm_ova', fid=folder.id, vm=g.vm) }}" title="Downloads {{ g.vm }}.ova; open it and VMware imports the VM">{{ icon('download') }}Open in VMware</a>{% endif %}
+          {% if g.vmx %}<a class="button" href="{{ url_for('vm_download', fid=folder.id, vm=g.vm) }}" title="Downloads {{ g.vm }}.tar ({{ g.size|filesize }}): extract it, then double-click the .vmx">{{ icon('download') }}Download VM</a>
+          {% elif g.ovf %}<a class="button" href="{{ url_for('vm_download', fid=folder.id, vm=g.vm) }}" title="Downloads {{ g.vm }}.ova ({{ g.size|filesize }}): open it and VMware imports the VM">{{ icon('download') }}Open in VMware</a>{% endif %}
           {% if edit %}
           <form method="post" action="{{ url_for('add_documents', fid=folder.id, kind='vms') }}" enctype="multipart/form-data" class="upload-form" data-vm="{{ g.vm }}">
             <label class="iconbtn" title="Upload files into {{ g.vm }}" aria-label="Upload files into {{ g.vm }}">{{ icon('upload') }}<input type="file" name="file" multiple hidden></label>
@@ -92,4 +93,4 @@
     {% if edit %}
     <div class="filedrop"><b>Drop files or a whole folder here</b> to add them. Drop onto a folder to put them in it, and drag files onto a folder to move them.</div>
     {% endif %}
-    <p class="note"><b>Open in VMware</b> appears on folders with an .ovf: it downloads the VM as one .ova, and opening that imports it into VMware. Big files upload faster if you copy them on PC1 straight into <code>C:\km\files\{{ folder.name }}\VMs</code> (a subfolder there is a folder here).</p>
+    <p class="note"><b>Download VM</b> (folders with a .vmx) downloads the whole folder as one .tar: extract it (right-click, Extract All, or <code>tar -xf name.tar</code>), then double-click the .vmx to open it in VMware with its network adapters. <b>Open in VMware</b> (folders with only an .ovf) downloads an .ova that VMware imports when opened. Big files upload faster if you copy them on PC1 straight into <code>C:\km\files\{{ folder.name }}\VMs</code> (a subfolder there is a folder here).</p>
