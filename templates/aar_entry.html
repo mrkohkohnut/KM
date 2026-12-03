@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% from "_aar.html" import points_table %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ e.title }}{% endblock %}{% block layout %}page{% endblock %}
-{% block crumbs %}<nav class="crumbs" aria-label="Breadcrumb"><a href="/aar">AAR log</a><span class="sep" aria-hidden="true">{{ icon('chev') }}</span><span aria-current="page">{{ e.title }}</span></nav>{% endblock %}
+{% block title %}{{ e|aar_label }}{% endblock %}{% block layout %}page{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Breadcrumb"><a href="/aar">AAR log</a><span class="sep" aria-hidden="true">{{ icon('chev') }}</span><span aria-current="page">{{ e|aar_label }}</span></nav>{% endblock %}
 {% block body %}
 <article class="card aar">
   <div class="titlebar">
     <div class="grow">
-      <time>{{ e.created_at|when }}</time>
-      <h1>{{ e.title }}</h1>
+      {% if e.title %}<time>{{ e.created_at|when }}</time>{% endif %}
+      <h1>{{ e.title or 'AAR of ' ~ e.created_at|when }}</h1>
       <p class="byline">Written by {{ e.author }}{% if e.edited_by %}, corrected by {{ e.edited_by }} on {{ e.edited_at|when }}{% endif %}</p>
     </div>
     {% if is_admin() %}<a class="button tinted-btn" href="{{ url_for('aar_edit', eid=e.id) }}">{{ icon('pencil') }}Correct</a>{% endif %}
@@ -19,8 +19,7 @@
 <h2 class="section">Earlier wording</h2>
 {% for h in hist %}
 <article class="card aar old">
-  <time>{{ h.written_at|when }}</time>
-  <h2>{{ h.title }}</h2>
+  <h2>{{ h.title or h.written_at|when }}</h2>
   <p class="byline">By {{ h.written_by }}, replaced {{ h.replaced_at|when }}</p>
   {{ points_table(h.body) }}
 </article>

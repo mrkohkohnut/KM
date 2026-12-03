@@ -20,7 +20,7 @@
 {% if aars %}
 <div class="group">
   {% for e in aars %}
-  <a class="row" href="{{ url_for('aar_entry', eid=e.id) }}"><span class="rowtext"><span class="rowtitle">{{ e.title }}</span><small>{{ e.author }}, {{ e.created_at|when }}</small></span></a>
+  <a class="row" href="{{ url_for('aar_entry', eid=e.id) }}"><span class="rowtext"><span class="rowtitle">{{ e|aar_label }}</span><small>{{ e.author }}, {{ e.created_at|when }}</small></span></a>
   {% endfor %}
 </div>
 {% else %}<p class="note">No AAR entries contain “{{ q }}”.</p>{% endif %}

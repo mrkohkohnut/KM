@@ -1,6 +1,6 @@
 /* KM: a lab knowledge base for network-analysis training.
    Folders have a cover (a picture, or a dotted band in the folder's colour) and their network diagram on a
-   dotted canvas. Everything else is a quiet desktop-app shell: sidebar, toolbar, content, inspector. */
+   white panel. Everything else is a quiet desktop-app shell: sidebar, toolbar, content, inspector. */
 
 :root {
   --ink: #15171c;
@@ -225,21 +225,17 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .explorer .ic-slides { color: #c26a00; display: flex; }
 .explorer .tree-folder + .tree-folder { margin-top: 2px; }
 
-/* ---------- network diagram on a dotted canvas ---------- */
+/* ---------- network diagram on a plain white panel ---------- */
 .ov-section { position: relative; }
 .ov-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ov-tools { display: flex; gap: 4px; }
-.canvas { border-radius: var(--r-canvas); background-color: var(--raised);
-  background-image: radial-gradient(color-mix(in srgb, var(--tint) 45%, var(--dot)) 1.1px, transparent 1.5px);
-  background-size: 18px 18px; background-position: 9px 9px;
-  border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 1px 2px rgba(21, 23, 28, .04);
+.canvas { border-radius: var(--r-canvas); background: var(--surface); border: 1px solid var(--line);
   padding: 14px 16px 18px; margin-bottom: 30px; min-height: 260px; }
 .canvas .ov-head { position: relative; z-index: 2; }
-.canvas .ov-head h2 { font-size: 13px; font-weight: 600; color: var(--muted); background: var(--raised); padding: 3px 9px; border-radius: 99px;
-  box-shadow: 0 0 0 1px var(--line); }
+.canvas .ov-head h2 { font-size: 19px; }
 .canvas .pen { background: var(--surface); border-color: var(--line); }
 .canvas .ov-body { margin-top: 8px; }
-.canvas img[data-drawio] { display: block; max-width: 100%; max-height: 560px; margin: 0 auto; mix-blend-mode: multiply; }
+.canvas img[data-drawio] { display: block; max-width: 100%; max-height: 560px; margin: 0 auto; }
 @media (prefers-color-scheme: dark) { .canvas img[data-drawio] { mix-blend-mode: normal; background: #fff; border-radius: 10px; padding: 6px; } }
 .canvas .ov-body.editable img[data-drawio] { cursor: pointer; border-radius: 10px; transition: box-shadow .15s; }
 .canvas .ov-body.editable img[data-drawio]:hover { box-shadow: 0 0 0 3px var(--accent-soft); }

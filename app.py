@@ -300,6 +300,14 @@ def filesize(n):
 app.jinja_env.filters["filesize"] = filesize
 
 
+def aar_label(e):
+    """How an AAR is named in lists: its title if it has one (older entries), otherwise its date."""
+    return e["title"] or f"AAR, {when(e['created_at'])}"
+
+
+app.jinja_env.filters["aar_label"] = aar_label
+
+
 @app.route("/setup", methods=["GET", "POST"])
 def setup():
     if db().execute("SELECT 1 FROM users WHERE is_admin=1").fetchone():
@@ -994,13 +1002,13 @@ def aar():
 def aar_new():
     points = []
     if request.method == "POST":
-        title, points = request.form.get("title", "").strip(), points_from_form()
-        if title and points:
+        title, points = request.form.get("title", "").strip(), points_from_form()  # AARs don't need a title
+        if points:
             eid = db().execute("INSERT INTO aar_entries(title, body, author, created_at) VALUES (?,?,?,?)",
                                (title, json.dumps(points, ensure_ascii=False), g.user["name"], now())).lastrowid
             db().commit()
             return redirect(url_for("aar_entry", eid=eid))
-        flash("An AAR needs a title and at least one point.")
+        flash("An AAR needs at least one point.")
     return render_template("aar_form.html", e=None, points=points)
 
 

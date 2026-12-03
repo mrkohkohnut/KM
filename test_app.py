@@ -200,6 +200,11 @@ post("/aar/new", title="Exercise 1", observation=["Comms slow", "Kit late"], ref
 import json
 assert [p["observation"] for p in json.loads(sqlite3.connect(km.DB_PATH).execute("SELECT body FROM aar_entries").fetchone()[0])] == ["Comms slow", "Kit late"]
 assert b"Issue two radios" in c.get("/aar/1").data and b"Book kit earlier" in c.get("/aar").data
+# no title needed: the entry is named by its date
+r = post("/aar/new", observation=["Lab PCs too slow"], reflection=["Old hardware"], recommendation=["Upgrade RAM"])
+untitled = sqlite3.connect(km.DB_PATH).execute("SELECT id, title FROM aar_entries ORDER BY id DESC").fetchone()
+assert r.status_code == 302 and untitled[1] == "" and b"AAR of " in c.get(f"/aar/{untitled[0]}").data
+assert b'name="title"' not in c.get("/aar/new").data
 assert post("/aar/1", title="hacked", observation=["x"]).status_code == 403
 assert c.get("/aar/1/edit").status_code == 403
 post("/who", name="admin", pin="1234")

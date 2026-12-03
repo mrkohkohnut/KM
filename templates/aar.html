@@ -12,8 +12,8 @@
 </div>
 {% for e in entries %}
 <article class="card aar">
-  <time>{{ e.created_at|when }}</time>
-  <h2><a href="{{ url_for('aar_entry', eid=e.id) }}">{{ e.title }}</a></h2>
+  {% if e.title %}<time>{{ e.created_at|when }}</time>{% endif %}
+  <h2><a href="{{ url_for('aar_entry', eid=e.id) }}">{{ e.title or e.created_at|when }}</a></h2>
   <p class="byline">{{ e.author }}{% if e.edited_by %}, corrected by {{ e.edited_by }} on {{ e.edited_at|when }}{% endif %}</p>
   {{ points_table(e.body) }}
 </article>
