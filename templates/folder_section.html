@@ -6,7 +6,6 @@
 {% block body %}
 <div class="center">
   {% if section in KINDS %}{% include "_section_docs.html" %}
-  {% elif section == 'reflections' %}{% include "_section_reflections.html" %}
   {% else %}
   <section class="card">
     <div class="cardhead"><h2>{{ icon('doc') }}Older pages</h2></div>
@@ -21,4 +20,3 @@
   {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}{% if section == 'reflections' %}{% include "_editor_scripts.html" %}{% endif %}{% endblock %}

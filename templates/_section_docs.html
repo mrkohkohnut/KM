@@ -1,16 +1,19 @@
-{# Documentation or Slides for one folder; expects folder, kind, documents, KINDS #}
+{# Documentation, Slides or VMs for one folder; expects folder, kind, documents, KINDS #}
 {% from "_icons.html" import icon %}
 {% set label, allowed, blank = KINDS[kind] %}
 {% set docs = documents|selectattr('kind', 'equalto', kind)|list %}
+{% set kicon = {'doc': 'doc', 'slides': 'slides', 'vms': 'disc'}[kind] %}
   <section class="card docs" id="{{ kind }}" data-folder="{{ folder.id }}"
            {% if can_edit(folder.id) %}data-upload="{{ url_for('add_documents', fid=folder.id, kind=kind) }}"{% endif %}>
     <div class="cardhead">
-      <h2>{{ icon('doc' if kind == 'doc' else 'slides') }}{{ label }}</h2>
+      <h2>{{ icon(kicon) }}{{ label }}</h2>
       {% if can_edit(folder.id) %}
       <div class="inline">
+        {% if blank %}
         <form method="post" action="{{ url_for('add_documents', fid=folder.id, kind=kind) }}">
           <input type="hidden" name="blank" value="1"><button class="plain">{{ icon('plus') }}New {{ 'document' if kind == 'doc' else 'presentation' }}</button>
         </form>
+        {% endif %}
         <form method="post" action="{{ url_for('add_documents', fid=folder.id, kind=kind) }}" enctype="multipart/form-data" class="upload-form">
           <label class="button">{{ icon('upload') }}Upload<input type="file" name="file" multiple accept="{{ '.' ~ allowed|sort|join(',.') }}" hidden></label>
         </form>
@@ -21,15 +24,24 @@
     <div class="doclist">
       {% for d in docs %}
       <div class="docrow">
+        {% if kind == 'vms' %}
+        <a class="docmain" href="{{ url_for('document_download', did=d.id) }}" title="Download {{ d.name }}">
+          <span class="rowicon">{{ icon(kicon) }}</span>
+          <span class="rowtext"><span class="rowtitle">{{ d.name }}</span>
+            <small>{{ d.size|filesize }} · added {{ d.updated_at|when }} by {{ d.updated_by }}</small></span>
+        </a>
+        <a class="iconbtn" href="{{ url_for('document_download', did=d.id) }}" title="Download {{ d.name }}" aria-label="Download {{ d.name }}">{{ icon('download') }}</a>
+        {% else %}
         <a class="docmain" href="{{ url_for('document', did=d.id) }}">
-          <span class="rowicon {{ 'doc' if kind == 'doc' else 'slide' }}">{{ icon('doc' if kind == 'doc' else 'slides') }}</span>
+          <span class="rowicon">{{ icon(kicon) }}</span>
           <span class="rowtext"><span class="rowtitle">{{ d.name }}</span>
             <small>Version {{ d.version }}, saved {{ d.updated_at|when }} by {{ d.updated_by }}</small></span>
         </a>
         <a class="iconbtn" href="{{ url_for('document_download', did=d.id) }}" title="Download {{ d.name }}" aria-label="Download {{ d.name }}">{{ icon('download') }}</a>
         <a class="iconbtn" href="{{ url_for('document_versions', did=d.id) }}" title="Earlier versions" aria-label="Earlier versions of {{ d.name }}">{{ icon('clock') }}</a>
+        {% endif %}
         {% if can_edit(folder.id) %}
-        <form method="post" action="{{ url_for('document_delete', did=d.id) }}" data-confirm="Remove {{ d.name }} from {{ label }}?">
+        <form method="post" action="{{ url_for('document_delete', did=d.id) }}" data-confirm="Remove {{ d.name }} from {{ label }}?{{ ' The file is deleted from PC1 too.' if kind == 'vms' }}">
           <button class="iconbtn danger" title="Remove {{ d.name }}" aria-label="Remove {{ d.name }}">{{ icon('trash') }}</button>
         </form>
         {% endif %}
@@ -38,6 +50,9 @@
     </div>
     {% endif %}
     {% if can_edit(folder.id) %}
-    <div class="filedrop"><b>Drop {{ 'Word, Excel or PDF' if kind == 'doc' else 'PowerPoint or PDF' }} files here</b> to add them{% if not docs %}, or start a new one{% endif %}.</div>
+    <div class="filedrop"><b>Drop {{ {'doc': 'Word, Excel or PDF', 'slides': 'PowerPoint or PDF', 'vms': 'ISO, OVA, VMDK or other VM'}[kind] }} files here</b> to add them{% if blank and not docs %}, or start a new one{% endif %}.</div>
     {% elif not docs %}<p class="note">Nothing here yet.</p>{% endif %}
+    {% if kind == 'vms' %}
+    <p class="note">Big images upload faster if you copy them on PC1 straight into <code>C:\km\files\{{ folder.name }}\VMs</code>. They show up here the next time this page opens.</p>
+    {% endif %}
   </section>

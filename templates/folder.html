@@ -4,7 +4,7 @@
 {% block tree %}{% with open_folder = folder.id, current = 'folder' %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
 {% block body %}
 <div class="center">
-  {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}
+  {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}{% set nv = documents|selectattr('kind', 'equalto', 'vms')|list|length %}
   <div class="cover{{ ' has-cover' if folder.cover }}" style="--tint: {{ spine(folder.id) }}">
     {% if folder.cover %}<img src="{{ folder.cover }}" alt="">{% endif %}
     {% if can_edit(folder.id) %}
@@ -65,7 +65,7 @@
   <nav class="jump" aria-label="In this folder">
     <a href="{{ url_for('folder_section', fid=folder.id, section='doc') }}"><span class="jumpicon doc">{{ icon('doc') }}</span><b>Documentation</b><small>{{ nd }} file{{ '' if nd == 1 else 's' }}</small></a>
     <a href="{{ url_for('folder_section', fid=folder.id, section='slides') }}"><span class="jumpicon slides">{{ icon('slides') }}</span><b>Slides</b><small>{{ ns }} deck{{ '' if ns == 1 else 's' }}</small></a>
-    <a href="{{ url_for('folder_section', fid=folder.id, section='reflections') }}"><span class="jumpicon refl">{{ icon('person') }}</span><b>Reflections</b><small>{{ reflections|length }} so far</small></a>
+    <a href="{{ url_for('folder_section', fid=folder.id, section='vms') }}"><span class="jumpicon">{{ icon('disc') }}</span><b>VMs</b><small>{{ nv }} image{{ '' if nv == 1 else 's' }}</small></a>
   </nav>
 </div>
 <aside class="right">
@@ -118,7 +118,7 @@
         </form>
       </details>
     </div>
-    <p class="note">Or drop files here, up to 2 GB each.</p>
+    <p class="note">Or drop files here.</p>
     {% endif %}
   </section>
   {% if is_admin() %}
@@ -126,7 +126,7 @@
     <h2>Admin</h2>
     <div class="group">
       <form method="post" action="{{ url_for('delete_folder', fid=folder.id) }}"
-            data-confirm="Delete the folder “{{ folder.name }}”, its overview, documents, slides and reflections? This can't be undone from KM. Page history stays in the database.">
+            data-confirm="Delete the folder “{{ folder.name }}”, its overview, documents, slides and VM list? This can't be undone from KM. Page history stays in the database.">
         <button class="row danger">{{ icon('trash') }}<span class="rowtext">Delete folder</span></button>
       </form>
     </div>

@@ -52,8 +52,40 @@ function setupSheets(box) {
 document.querySelectorAll('.drawio-sheets').forEach(setupSheets);
 
 // Documentation and Slides: picking files uploads them straight away; files can also be dropped on the card.
-document.querySelectorAll('.upload-form input[type=file]').forEach(input =>
-  input.addEventListener('change', () => input.files.length && input.form.submit()));
+// Uploads (file picker or drop) go up with a progress bar: VM images can be many GB.
+function upload(card, url, files) {
+  const fd = new FormData();
+  files.forEach(f => fd.append('file', f, f.name));
+  const total = files.reduce((n, f) => n + f.size, 0), gb = n => (n / 1024 ** 3).toFixed(n < 1024 ** 3 ? 2 : 1);
+  const bar = document.createElement('div');
+  bar.className = 'uploading';
+  bar.innerHTML = '<span class="uploading-text"></span><progress max="100" value="0"></progress>';
+  card.append(bar);
+  card.classList.add('busy');
+  const text = bar.querySelector('span'), progress = bar.querySelector('progress');
+  const leave = e => e.preventDefault();
+  window.addEventListener('beforeunload', leave);  // closing the tab would stop the upload
+  const xhr = new XMLHttpRequest();
+  xhr.upload.onprogress = e => {
+    const pct = Math.round(100 * e.loaded / (e.total || total));
+    progress.value = pct;
+    text.textContent = total > 50 * 1024 ** 2 ? `Uploading ${gb(e.loaded)} of ${gb(e.total || total)} GB (${pct}%)` : `Uploading (${pct}%)`;
+  };
+  xhr.upload.onload = () => { text.textContent = 'Saving on PC1'; };
+  xhr.onloadend = () => {
+    window.removeEventListener('beforeunload', leave);
+    if (xhr.status !== 200) alert(xhr.status === 403 ? 'You don\'t have edit rights for this folder.' : 'Uploading failed (' + (xhr.status || 'connection lost') + ').');
+    location.reload();
+  };
+  xhr.open('POST', url);
+  xhr.setRequestHeader('X-Requested-With', 'fetch');
+  xhr.send(fd);
+}
+document.querySelectorAll('.upload-form input[type=file]').forEach(input => input.addEventListener('change', () => {
+  const card = input.closest('[data-upload]');
+  if (!input.files.length) return;
+  card ? upload(card, card.dataset.upload, [...input.files]) : input.form.submit();
+}));
 document.querySelectorAll('.docs[data-upload], #resources[data-upload]').forEach(card => {
   card.addEventListener('dragover', e => {
     if (!e.dataTransfer.types.includes('Files')) return;
@@ -61,17 +93,12 @@ document.querySelectorAll('.docs[data-upload], #resources[data-upload]').forEach
     card.classList.add('dragging');
   });
   card.addEventListener('dragleave', e => { if (!card.contains(e.relatedTarget)) card.classList.remove('dragging'); });
-  card.addEventListener('drop', async e => {
+  card.addEventListener('drop', e => {
     const files = [...(e.dataTransfer?.files || [])];
     if (!files.length) return;
     e.preventDefault();
     card.classList.remove('dragging');
-    card.classList.add('busy');
-    const fd = new FormData();
-    files.forEach(f => fd.append('file', f, f.name));
-    const r = await fetch(card.dataset.upload, {method: 'POST', body: fd, headers: {'X-Requested-With': 'fetch'}});
-    if (!r.ok) alert(r.status === 403 ? 'You don\'t have edit rights for this folder.' : 'Uploading failed (' + r.status + ').');
-    location.reload();
+    upload(card, card.dataset.upload, files);
   });
 });
 

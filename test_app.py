@@ -180,15 +180,22 @@ assert json.loads(re.search(rb'id="office-config">(.*?)</script>', c.get(f"/docu
 assert c.post(f"/folder/{dfid}/documents/doc", data={"blank": "1"}).status_code == 403
 assert post(f"/document/{report}/delete").status_code == 403
 
-# Reflections: anyone adds their own; only the author or an admin changes or removes it
-assert post(f"/folder/{dfid}/reflections", html="<p>Comms were hard</p>").status_code == 200
-rid = sqlite3.connect(km.DB_PATH).execute("SELECT id FROM reflections WHERE author='0521-nic'").fetchone()[0]
-assert post(f"/reflection/{rid}", html="<p>Comms were very hard</p>").get_json() == {"html": "<p>Comms were very hard</p>"}
-post("/who", name="0521-sam")
-assert post(f"/reflection/{rid}", html="hijack").status_code == 403 and post(f"/reflection/{rid}/delete").status_code == 403
-assert b"Comms were very hard" in c.get(f"/folder/{dfid}/reflections").data
+# VMs: ISO and other VM images, uploaded or copied straight into <files>/<Folder>/VMs; download only
 post("/who", name="admin", pin="1234")
-assert post(f"/reflection/{rid}/delete").status_code == 302
+assert c.post(f"/folder/{dfid}/documents/vms", data={"file": (io.BytesIO(b"iso"), "kali.iso")}).status_code == 302
+assert c.post(f"/folder/{dfid}/documents/vms", data={"blank": "1"}).status_code == 302  # no blank VM
+vm = sqlite3.connect(km.DB_PATH).execute("SELECT id, url FROM documents WHERE kind='vms'").fetchall()
+assert len(vm) == 1 and "/VMs/kali.iso" in vm[0][1], vm
+assert c.get(f"/document/{vm[0][0]}").headers["Location"].endswith(f"/document/{vm[0][0]}/download")
+vmdir = km.upload_path(vm[0][1]).parent
+(vmdir / "win10.ova").write_bytes(b"ova"); (vmdir / "notes.txt").write_text("x")
+page = c.get(f"/folder/{dfid}/vms").data.decode()
+assert "win10.ova" in page and "kali.iso" in page and "notes.txt" not in page  # copied-in images are listed
+(vmdir / "win10.ova").unlink()
+assert "win10.ova" not in c.get(f"/folder/{dfid}/vms").data.decode()  # and dropped when deleted on PC1
+post(f"/document/{vm[0][0]}/delete")
+assert not (vmdir / "kali.iso").exists()  # removing a VM image deletes the file
+assert c.get(f"/folder/{dfid}/reflections").status_code == 404
 assert post(f"/folder/{dfid}/delete").status_code == 302  # a folder with documents and reflections can be deleted
 
 # AAR: title + points (observation / reflection / recommendation); anyone adds, only admins correct,

@@ -195,12 +195,13 @@ def init_data():
     return key.read_bytes()
 
 
+MAX_UPLOAD = 64 * 1024 ** 3  # 64 GB per upload: VM images are often several GB
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=init_data(),
     SESSION_COOKIE_SAMESITE="Lax",  # blocks other websites from posting to KM with your cookie
     PERMANENT_SESSION_LIFETIME=timedelta(days=365),
-    MAX_CONTENT_LENGTH=2 * 1024 ** 3,  # 2 GB, e.g. packet captures
+    MAX_CONTENT_LENGTH=MAX_UPLOAD,
 )
 
 
@@ -373,15 +374,13 @@ def all_folders():
 
 
 def explorer():
-    """Every folder with its documents, slide decks, older pages and reflection count, for the left-hand tree."""
-    folders = [dict(f, doc=[], slides=[], pages=[], reflections=0) for f in all_folders()]
+    """Every folder with its documents, slide decks, VM images and older pages, for the left-hand tree."""
+    folders = [dict(f, doc=[], slides=[], vms=[], pages=[]) for f in all_folders()]
     by_id = {f["id"]: f for f in folders}
     for d in db().execute("SELECT id, folder_id, kind, name FROM documents ORDER BY name COLLATE NOCASE"):
         by_id[d["folder_id"]][d["kind"]].append(d)
     for p in db().execute("SELECT id, folder_id, title FROM pages WHERE is_readme=0 ORDER BY title COLLATE NOCASE"):
         by_id[p["folder_id"]]["pages"].append(p)
-    for r in db().execute("SELECT folder_id, COUNT(*) AS n FROM reflections GROUP BY folder_id"):
-        by_id[r["folder_id"]]["reflections"] = r["n"]
     return folders
 
 
@@ -419,13 +418,12 @@ def folder(fid):
     editors = [r["subject"] for r in db().execute(
         "SELECT subject FROM perms WHERE folder_id=? ORDER BY subject", (fid,))]
     documents = db().execute("SELECT * FROM documents WHERE folder_id=? ORDER BY name COLLATE NOCASE", (fid,)).fetchall()
-    reflections = db().execute("SELECT * FROM reflections WHERE folder_id=? ORDER BY id", (fid,)).fetchall()
     resources = db().execute("SELECT * FROM resources WHERE folder_id=? ORDER BY kind, title COLLATE NOCASE", (fid,)).fetchall()
     return render_template("folder.html", resources=resources, folder=f, readme=readme, pages=pages, editors=editors,
                            folders=all_folders(), links=page_links(readme["html"]),
                            sections=overview_sections(readme["html"]), SECTIONS=SECTIONS, people_lines=people_lines,
                            people_html=people_html,
-                           documents=documents, reflections=reflections, KINDS=KINDS)
+                           documents=documents, KINDS=KINDS)
 
 
 # Done by: one person per line ("ME4A KOH JUNYANG NICHOLAS"), shown as a tidy list with initials and rank.
@@ -491,20 +489,21 @@ def save_section(fid, key):
     return {"html": sections[key]}
 
 
-SECTION_VIEWS = {"doc": "Documentation", "slides": "Slides", "reflections": "Reflections", "pages": "Older pages"}
+SECTION_VIEWS = {"doc": "Documentation", "slides": "Slides", "vms": "VMs", "pages": "Older pages"}
 
 
 @app.route("/folder/<int:fid>/<section>")
 def folder_section(fid, section):
-    """Documentation, Slides, Reflections or Older pages of a folder, each on its own (opened from the left-hand tree)."""
+    """Documentation, Slides, VMs or Older pages of a folder, each on its own (opened from the left-hand tree)."""
     if section not in SECTION_VIEWS:
         abort(404)
     f = get_or_404("SELECT * FROM folders WHERE id=?", fid)
+    if section == "vms":
+        sync_vms(fid, f["name"])
     documents = db().execute("SELECT * FROM documents WHERE folder_id=? ORDER BY name COLLATE NOCASE", (fid,)).fetchall()
-    reflections = db().execute("SELECT * FROM reflections WHERE folder_id=? ORDER BY id", (fid,)).fetchall()
     pages = db().execute("SELECT * FROM pages WHERE folder_id=? AND is_readme=0 ORDER BY title", (fid,)).fetchall()
     return render_template("folder_section.html", folder=f, section=section, title=SECTION_VIEWS[section], kind=section,
-                           documents=documents, reflections=reflections, pages=pages, KINDS=KINDS)
+                           documents=documents, pages=pages, KINDS=KINDS)
 
 
 @app.route("/page/<int:pid>")
@@ -646,7 +645,7 @@ def upload():
             "image": Path(f.filename).suffix.lower() in IMAGES}
 
 
-FILE_SECTIONS = {"Overview", "Documentation", "Slides", "Resources", "Reflections", "Pages", "Other"}
+FILE_SECTIONS = {"Overview", "Documentation", "Slides", "VMs", "Resources", "Reflections", "Pages", "Other"}
 
 
 def safe_name(name, fallback="file"):
@@ -699,8 +698,10 @@ KM_INTERNAL = os.environ.get("KM_INTERNAL_URL", "http://km:8080")
 OFFICE_TYPES = {"word": {"docx", "doc", "odt", "rtf", "txt"}, "cell": {"xlsx", "xls", "ods", "csv"},
                 "slide": {"pptx", "ppt", "odp"}, "pdf": {"pdf"}}
 EDITABLE = {"docx", "xlsx", "pptx"}  # other formats open read-only
+VM_TYPES = {"iso", "img", "ova", "ovf", "vmdk", "vdi", "vhd", "vhdx", "qcow2", "vmx", "nvram", "mf", "zip", "7z", "gz", "xz"}
 KINDS = {"doc": ("Documentation", OFFICE_TYPES["word"] | OFFICE_TYPES["cell"] | OFFICE_TYPES["pdf"], "docx"),
-         "slides": ("Slides", OFFICE_TYPES["slide"] | OFFICE_TYPES["pdf"], "pptx")}
+         "slides": ("Slides", OFFICE_TYPES["slide"] | OFFICE_TYPES["pdf"], "pptx"),
+         "vms": ("VMs", VM_TYPES, None)}  # disk images and installers: download only, no versions
 
 
 def office_origin():
@@ -768,7 +769,7 @@ def add_documents(fid, kind):
     require_edit(fid)
     _, allowed, blank_ext = KINDS[kind]
     added, refused = 0, []
-    if request.form.get("blank"):
+    if request.form.get("blank") and blank_ext:
         name = f"Untitled {'document' if kind == 'doc' else 'presentation'}.{blank_ext}"
         src = BASE / "static" / "blank" / f"blank.{blank_ext}"
         url = store(name, lambda p: shutil.copyfile(src, p), folder_name(fid), KINDS[kind][0])
@@ -791,6 +792,23 @@ def add_documents(fid, kind):
     return redirect(url_for("folder_section", fid=fid, section=kind))
 
 
+def sync_vms(fid, folder):
+    """VM images can be copied straight into <files>/<Folder>/VMs on PC1 (quicker than uploading many GB through a
+    browser): list new files there, and drop entries whose file was deleted."""
+    where = UPLOADS / safe_name(folder) / "VMs"
+    d = db()
+    known = {r["url"]: r["id"] for r in d.execute("SELECT id, url FROM documents WHERE folder_id=? AND kind='vms'", (fid,))}
+    files = {url_for_file(p): p for p in where.glob("*") if p.is_file() and ext(p.name) in VM_TYPES} if where.is_dir() else {}
+    for url, p in files.items():
+        if url not in known:
+            add_document(d, fid, "vms", p.name, url, p.stat().st_size, "PC1")
+    for url, did in known.items():
+        if url not in files and not upload_path(url).exists():
+            d.execute("DELETE FROM document_versions WHERE document_id=?", (did,))
+            d.execute("DELETE FROM documents WHERE id=?", (did,))
+    d.commit()
+
+
 def get_document(did):
     return get_or_404("SELECT d.*, f.name AS folder FROM documents d JOIN folders f ON f.id=d.folder_id WHERE d.id=?", did)
 
@@ -798,6 +816,8 @@ def get_document(did):
 @app.route("/document/<int:did>")
 def document(did):
     d = get_document(did)
+    if d["kind"] == "vms":
+        return redirect(url_for("document_download", did=did))
     e = ext(d["name"])
     doc_type = next((t for t, exts in OFFICE_TYPES.items() if e in exts), "word")
     editing = can_edit(d["folder_id"]) and e in EDITABLE
@@ -844,7 +864,9 @@ def document_delete(did):
     d = get_document(did)
     require_edit(d["folder_id"])
     db().execute("DELETE FROM document_versions WHERE document_id=?", (did,))
-    db().execute("DELETE FROM documents WHERE id=?", (did,))  # the files stay on disk, like other uploads
+    db().execute("DELETE FROM documents WHERE id=?", (did,))  # the files stay on disk, like other uploads...
+    if d["kind"] == "vms":  # ...except VM images: they are large, and a file left in VMs/ would be listed again
+        upload_path(d["url"]).unlink(missing_ok=True)
     db().commit()
     flash(f"Removed {d['name']}.")
     return redirect(url_for("folder_section", fid=d["folder_id"], section=d["kind"]))
@@ -907,7 +929,7 @@ def add_resource(c, fid, kind, title, url, size, who):
 
 @app.post("/folder/<int:fid>/resources")
 def add_resources(fid):
-    """Upload files (any type, up to 2 GB) or add a link (title + URL)."""
+    """Upload files (any type) or add a link (title + URL)."""
     get_or_404("SELECT id FROM folders WHERE id=?", fid)
     require_edit(fid)
     for f in request.files.getlist("file"):
@@ -933,46 +955,6 @@ def delete_resource(rid):
     db().execute("DELETE FROM resources WHERE id=?", (rid,))  # the file stays on disk
     db().commit()
     return redirect(url_for("folder", fid=r["folder_id"]) + "#resources")
-
-
-# ---------- Reflections: anyone can add their own; authors and admins can change or remove them ----------
-
-def get_reflection(rid):
-    r = get_or_404("SELECT * FROM reflections WHERE id=?", rid)
-    if not (is_admin() or r["author"] == g.user["name"]):
-        abort(403, "Only the author or an admin can change this reflection.")
-    return r
-
-
-@app.post("/folder/<int:fid>/reflections")
-def add_reflection(fid):
-    get_or_404("SELECT id FROM folders WHERE id=?", fid)
-    html = request.form.get("html", "").strip()
-    if not to_text(html).strip() and "<img" not in html:
-        abort(400, "A reflection needs some text.")
-    t = now()
-    db().execute("INSERT INTO reflections(folder_id, author, html, created_at, updated_at) VALUES (?,?,?,?,?)",
-                 (fid, g.user["name"], html, t, t))
-    db().commit()
-    return {"html": html}
-
-
-@app.post("/reflection/<int:rid>")
-def save_reflection(rid):
-    get_reflection(rid)
-    html = request.form.get("html", "").strip()
-    db().execute("UPDATE reflections SET html=?, updated_at=? WHERE id=?", (html, now(), rid))
-    db().commit()
-    return {"html": html}
-
-
-@app.post("/reflection/<int:rid>/delete")
-def delete_reflection(rid):
-    r = get_reflection(rid)
-    db().execute("DELETE FROM reflections WHERE id=?", (rid,))
-    db().commit()
-    flash("Reflection removed.")
-    return redirect(url_for("folder_section", fid=r["folder_id"], section="reflections"))
 
 
 # ---------- AAR (add-only; admins may edit, nobody may delete) ----------
@@ -1360,4 +1342,4 @@ if __name__ == "__main__":
             threading.Thread(target=backup_daily, args=(os.environ["KM_BACKUP"],), daemon=True).start()
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
         print(f"KM running on http://0.0.0.0:{PORT}  (other PCs: http://<this PC's IP>:{PORT})")
-        serve(app, host="0.0.0.0", port=PORT, threads=8, max_request_body_size=2 * 1024 ** 3)
+        serve(app, host="0.0.0.0", port=PORT, threads=8, max_request_body_size=MAX_UPLOAD)

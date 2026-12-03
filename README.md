@@ -34,9 +34,9 @@ The PCs' firewalls are off, so no rule is needed. If you turn the firewall on, a
 - **Signing in:** trainees tap their name under their group; there's no password. Admins open **Admin sign-in** and enter their PIN; admin mode turns off after 2 hours idle. Under **Admin**, admins add late joiners to a group, remove a person or a whole group (what they wrote keeps their name), and add admins, change PINs or remove other admins.
 - **Admin → Edit rights:** give edit rights for a folder to a whole group or to one user. Everyone can view everything.
 - **Cover picture:** each folder can have a cover image across the top of its page and on its home-page card. Use **Add cover** / **Change cover** on the banner (PNG, JPG, GIF or WebP); it is stored as `files\<Folder>\Overview\Cover.<ext>`.
-- **Folder overview:** each folder's overview has Background and Network diagram, with Done by and Resources beside it. Click a section's pen to edit just that section in place, then Save. **Resources** holds files of any type up to 2 GB (e.g. packet captures) and links: use **Add file**, **Add link**, or drop files on it. The Network diagram section is a draw.io diagram only: drop a `.drawio` file on it (or click its **+** to choose one from your computer), then click the diagram to edit it in draw.io.
+- **Folder overview:** each folder's overview has Background and Network diagram, with Done by and Resources beside it. Click a section's pen to edit just that section in place, then Save. **Resources** holds files of any type (e.g. packet captures) and links: use **Add file**, **Add link**, or drop files on it. The Network diagram section is a draw.io diagram only: drop a `.drawio` file on it (or click its **+** to choose one from your computer), then click the diagram to edit it in draw.io.
 - **Documentation and Slides:** each folder has both. Upload Word, Excel or PDF files to Documentation and PowerPoint or PDF files to Slides (click **Upload**, drop files on the section, or start a **New document** / **New presentation**). Click a file to open it in the browser: people with edit rights can edit it, everyone else can read it. Every save in the editor becomes a new version; the clock button lists them for download.
-- **Reflections:** anyone can add their own reflection to a folder. The author or an admin can edit or remove it.
+- **VMs:** ISO, OVA, VMDK, VDI, QCOW2 and other VM images for a folder, to download onto the lab PCs. Upload them with **Upload** or by dropping them on the list (a progress bar shows how far it has got), up to 64 GB each. For big images it is quicker to copy them on PC1 straight into `C:\km\files\<Folder>\VMs`: they appear in the list the next time someone opens VMs. Removing an image from the list deletes the file too.
 - **Older pages:** pages made before Documentation and Slides existed (such as the imported Emails or Audio pages) are listed at the bottom of their folder.
 - **AAR:** anyone can add an entry. Only admins can edit, and every earlier version is kept. Nobody can delete an entry, because the database itself refuses.
 
@@ -71,7 +71,8 @@ files\
       _versions\     earlier versions, e.g. "Lab notes (v1).docx"
     Slides\          PowerPoint files (with their own _versions)
     Resources\       anything else you add, e.g. packet captures
-    Reflections\     pictures or files added to reflections
+    VMs\             VM images (ISO, OVA, VMDK, ...)
+    Reflections\     pictures from reflections (older versions of KM)
     Pages\           files from older pages
   TikTubeYouTok\
     ...
