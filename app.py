@@ -379,12 +379,15 @@ def home():
 # draw.io's Cisco symbols, drawn to PNGs in static/vendor/cisco-icons: devices for VM folders, buildings for folders
 DEVICE_ICONS = {"switch": "Switch", "l3switch": "Layer 3 switch", "router": "Router", "firewall": "Firewall",
                 "asa": "ASA", "vpn": "VPN concentrator", "server": "Server", "webserver": "Web server",
-                "directory": "Directory server / DC", "database": "Database", "client": "PC", "laptop": "Laptop",
-                "accesspoint": "Access point", "wlc": "Wireless LAN controller", "phone": "IP phone",
-                "callmanager": "Call manager / PBX", "printer": "Printer", "cloud": "Cloud / internet",
+                "directory": "Domain controller", "database": "Database", "client": "PC", "laptop": "Laptop",
+                "accesspoint": "Access point", "wlc": "WLAN controller", "phone": "IP phone",
+                "callmanager": "PBX", "printer": "Printer", "cloud": "Cloud / internet",
                 "other": "Appliance"}
-FOLDER_ICONS = {"building": "Building", "branch": "Branch office", "business": "Small business",
-                "government": "Government", "apartments": "Apartments"}
+# folders pick a line icon from templates/_icons.html instead
+FOLDER_ICONS = {"star": "Star", "flag": "Flag", "bolt": "Bolt", "shield": "Shield", "gamepad": "Game",
+                "building": "Office", "school": "School", "book": "Book", "heart": "Heart", "flask": "Lab",
+                "cpu": "Chip", "stack": "Servers", "cloud": "Cloud", "gear": "Gear", "rocket": "Rocket",
+                "leaf": "Leaf", "camera": "Camera", "music": "Music", "briefcase": "Business", "map": "Map"}
 app.jinja_env.globals.update(DEVICE_ICONS=DEVICE_ICONS, FOLDER_ICONS=FOLDER_ICONS)
 
 
@@ -1085,6 +1088,18 @@ def vm_move(did):
     return redirect(url_for("folder_section", fid=d["folder_id"], section="vms"))
 
 
+@app.post("/folder/<int:fid>/vm/<vm>/type")
+def vm_type(fid, vm):
+    """A VM folder's device type: its Cisco symbol, picked by clicking the folder's icon."""
+    require_edit(fid)
+    where = vm_dir(get_or_404("SELECT name FROM folders WHERE id=?", fid)["name"], vm)
+    if not where.is_dir():
+        abort(404)
+    kind = request.form.get("type", "")
+    (where / VM_NOTES).write_text(json.dumps(dict(vm_notes(where), type=kind if kind in DEVICE_ICONS else ""), indent=1))
+    return redirect(url_for("folder_section", fid=fid, section="vms") + "#vm-" + vm)
+
+
 @app.post("/folder/<int:fid>/vm/<vm>/edit")
 def vm_edit(fid, vm):
     """Rename a VM folder and set its description and logins (shown to everyone who opens VMs)."""
@@ -1095,7 +1110,7 @@ def vm_edit(fid, vm):
         abort(404)
     logins = [{"user": u.strip(), "password": p.strip()}
               for u, p in zip(request.form.getlist("user"), request.form.getlist("password")) if u.strip() or p.strip()]
-    kind = request.form.get("type", "")
+    kind = request.form.get("type", vm_notes(where).get("type", ""))  # set from the icon picker
     (where / VM_NOTES).write_text(json.dumps({"description": request.form.get("description", "").strip()[:500],
                                               "logins": logins[:20], "type": kind if kind in DEVICE_ICONS else "",
                                               "tags": clean_tags(request.form.get("tags", ""))}, indent=1))

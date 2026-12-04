@@ -692,3 +692,15 @@ a.tag:hover { filter: brightness(.95); }
 .canvas .ov-body { position: relative; }
 .canvas .vmtools { margin-top: 4px; }
 .pen[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+
+/* VM icon picker: click a VM folder's icon */
+.typebtn { border: 0; padding: 0; cursor: pointer; }
+.typebtn:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.doclist { position: relative; }
+.typepop { position: absolute; z-index: 30; display: grid; grid-template-columns: repeat(5, 76px); gap: 4px; padding: 8px; border-radius: var(--r-ctl); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 8px 24px rgb(0 0 0 / .14); }
+.typepop[hidden] { display: none; }
+.typepop button { display: grid; justify-items: center; align-content: start; gap: 4px; height: auto; padding: 6px 2px; background: none; color: var(--ink); border-radius: 8px; }
+.typepop button:hover { background: var(--fill); filter: none; }
+.typepop button.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.typepop img.dev, .typepop .ic { width: 32px; height: 32px; }
+.typepop small { white-space: normal; max-width: 72px; font-size: 11px; line-height: 1.2; text-align: center; color: var(--muted); }

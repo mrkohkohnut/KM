@@ -37,6 +37,12 @@
       <button>Create</button><button type="button" class="plain" data-cancel>Cancel</button>
     </form>
     {% endif %}
+    {% if edit %}
+    <form method="post" class="typepop" hidden aria-label="VM icon">
+      <button name="type" value="" title="Folder">{{ icon('folder') }}<small>Folder</small></button>
+      {% for k, label in DEVICE_ICONS.items() %}<button name="type" value="{{ k }}" title="{{ label }}">{{ devicon(k) }}<small>{{ label }}</small></button>{% endfor %}
+    </form>
+    {% endif %}
     {% if tag %}<p class="filterbar">Showing VMs tagged <span class="tag">{{ tag }}</span> <a href="{{ url_for('folder_section', fid=folder.id, section='vms') }}">Show all</a></p>{% endif %}
     {% if groups %}
     <div class="doclist">
@@ -46,7 +52,8 @@
         <summary class="docrow">
           <span class="twisty">{{ icon('chev') }}</span>
           <span class="docmain">
-            <span class="rowicon{{ ' devrow' if g.notes.type }}">{{ devicon(g.notes.type) }}</span>
+            {% if edit %}<button type="button" class="rowicon typebtn{{ ' devrow' if g.notes.type }}" data-typeurl="{{ url_for('vm_type', fid=folder.id, vm=g.vm) }}" data-type="{{ g.notes.type or '' }}" title="Change the icon" aria-label="Change the icon of {{ g.vm }}">{{ devicon(g.notes.type) }}</button>
+            {% else %}<span class="rowicon{{ ' devrow' if g.notes.type }}">{{ devicon(g.notes.type) }}</span>{% endif %}
             <span class="rowtext"><span class="rowtitle">{{ g.vm }}</span>{{ tags(g.notes.tags, url_for('folder_section', fid=folder.id, section='vms')) }}
               {% if g.notes.description %}<span class="vmdesc">{{ g.notes.description }}</span>{% endif %}
               <small>{% if g.files %}{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }} · {{ g.size|filesize }}{% else %}Empty{% endif %}{% if g.notes.logins %} · {{ g.notes.logins|length }} login{{ '' if g.notes.logins|length == 1 else 's' }}{% endif %}</small></span>
@@ -67,7 +74,6 @@
         <form method="post" action="{{ url_for('vm_edit', fid=folder.id, vm=g.vm) }}" class="vmedit" hidden>
           <label>Name<input name="name" value="{{ g.vm }}" required maxlength="100"></label>
           <div class="vmtype">
-            <label>Type<select name="type"><option value="">Folder</option>{% for k, label in DEVICE_ICONS.items() %}<option value="{{ k }}" {{ 'selected' if g.notes.type == k }}>{{ label }}</option>{% endfor %}</select></label>
             <label>Tags<input name="tags" value="{{ (g.notes.tags or [])|join(', ') }}" placeholder="e.g. Core, Cisco" maxlength="400"></label>
           </div>
           <label>Description<textarea name="description" rows="2" maxlength="500" placeholder="What this VM is, e.g. Core switch, IOS 15.2">{{ g.notes.description }}</textarea></label>

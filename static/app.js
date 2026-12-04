@@ -219,6 +219,22 @@ document.querySelectorAll('.vmfolder[data-vm]').forEach(folder => {
     if (files.length) uploadFiles(card, card.dataset.upload, files, folder.dataset.vm);
   });
 });
+// VM folders: clicking the icon picks the device type (its Cisco symbol)
+const typepop = document.querySelector('.typepop');
+document.querySelectorAll('.typebtn').forEach(btn => btn.addEventListener('click', e => {
+  e.preventDefault();  // don't open or close the folder
+  e.stopPropagation();
+  const was = !typepop.hidden && typepop.action.endsWith(btn.dataset.typeurl);
+  typepop.hidden = was;
+  if (was) return;
+  typepop.action = btn.dataset.typeurl;
+  typepop.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.value === btn.dataset.type));
+  const r = btn.getBoundingClientRect(), host = typepop.offsetParent.getBoundingClientRect();
+  typepop.style.left = (r.left - host.left) + 'px';
+  typepop.style.top = (r.bottom - host.top + 6) + 'px';
+}));
+document.addEventListener('click', e => { if (typepop && !typepop.contains(e.target)) typepop.hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && typepop) typepop.hidden = true; });
 // VM folders: edit panel (rename, description, logins), and logins that can be shown and copied.
 document.querySelectorAll('[data-editvm]').forEach(btn => btn.addEventListener('click', e => {
   e.preventDefault();  // a button in a <summary> would also open and close the folder

@@ -251,16 +251,18 @@ assert r.status_code == 200 and "in use" in r.data.decode() and (vmdir / "Core s
 assert km.vm_notes(vmdir / "Core switch")["description"] == "kept"
 assert (vmdir / "Core switch").exists()
 c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Switch", "description": "", "user": [], "password": [],
-                                                    "type": "switch", "tags": "Core, cisco, Cisco"})
+                                                    "tags": "Core, cisco, Cisco"})
+post(f"/folder/{dfid}/vm/Switch/type", type="switch")  # picked by clicking the folder's icon
+post(f"/folder/{dfid}/vm/Switch/edit", name="Switch", tags="Core, cisco, Cisco")  # editing keeps the type
 assert {k: km.vm_notes(vmdir / "Switch")[k] for k in ("type", "tags")} == {"type": "switch", "tags": ["Core", "cisco"]}
 page = c.get(f"/folder/{dfid}/vms").data.decode()
 assert "cisco-icons/switch.png" in page and 'class="tag"' in page
 assert 'id="vm-Switch"' in c.get(f"/folder/{dfid}/vms?tag=CISCO").data.decode()
 assert 'id="vm-Switch"' not in c.get(f"/folder/{dfid}/vms?tag=edge").data.decode()
 # a folder's icon (a draw.io symbol) and tags show on Home, in the tree and in its header; Home filters by tag
-post(f"/folder/{dfid}/meta", icon="branch", tags="Lab, lab ,  Cisco gear")
+post(f"/folder/{dfid}/meta", icon="rocket", tags="Lab, lab ,  Cisco gear")
 home = c.get("/").data.decode()
-assert "cisco-icons/folders/branch.png" in home and "Cisco gear" in home and "Docs" in c.get("/?tag=lab").data.decode()
+assert "M14.5 4.5c2.5-1 5-1 5-1" in home and "Cisco gear" in home and "Docs" in c.get("/?tag=lab").data.decode()
 assert "No folder is tagged nothing" in c.get("/?tag=nothing").data.decode()
 post(f"/folder/{dfid}/meta", icon="router", tags="")  # a device symbol is not a folder icon
 assert sqlite3.connect(km.DB_PATH).execute("SELECT icon, tags FROM folders WHERE id=?", (dfid,)).fetchone() == (None, "")
