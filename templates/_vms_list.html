@@ -55,7 +55,6 @@
             {% if edit %}<button type="button" class="rowicon typebtn{{ ' devrow' if g.notes.type }}" data-typeurl="{{ url_for('vm_type', fid=folder.id, vm=g.vm) }}" data-type="{{ g.notes.type or '' }}" title="Change the icon" aria-label="Change the icon of {{ g.vm }}">{{ devicon(g.notes.type) }}</button>
             {% else %}<span class="rowicon{{ ' devrow' if g.notes.type }}">{{ devicon(g.notes.type) }}</span>{% endif %}
             <span class="rowtext"><span class="rowtitle">{{ g.vm }}</span>{{ tags(g.notes.tags, url_for('folder_section', fid=folder.id, section='vms')) }}
-              {% if g.notes.description %}<span class="vmdesc">{{ g.notes.description }}</span>{% endif %}
               <small>{% if g.files %}{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }} · {{ g.size|filesize }}{% else %}Empty{% endif %}{% if g.notes.logins %} · {{ g.notes.logins|length }} login{{ '' if g.notes.logins|length == 1 else 's' }}{% endif %}</small></span>
           </span>
           {% if g.vmx %}<a class="button" href="{{ url_for('vm_download', fid=folder.id, vm=g.vm) }}" title="Downloads {{ g.vm }}.tar ({{ g.size|filesize }}): extract it, then double-click the .vmx">{{ icon('download') }}Download VM</a>
@@ -71,7 +70,15 @@
           {% endif %}
         </summary>
         <div class="vmbody">
-        <h3 class="vmbodyhead">{{ devicon(g.notes.type) }}{{ g.vm }}</h3>
+        <header class="vmpanelhead">
+          <span class="vmpanelicon">{{ devicon(g.notes.type) }}</span>
+          <div class="grow">
+            <h3>{{ g.vm }}</h3>
+            <small>{{ DEVICE_ICONS.get(g.notes.type, 'VM folder') }} · {% if g.files %}{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }}, {{ g.size|filesize }}{% else %}empty{% endif %}</small>
+            {{ tags(g.notes.tags, url_for('folder_section', fid=folder.id, section='vms')) }}
+          </div>
+          {% if edit %}<button type="button" class="button plain" data-editvm>{{ icon('pencil') }}Edit</button>{% endif %}
+        </header>
         {% if edit %}
         <form method="post" action="{{ url_for('vm_edit', fid=folder.id, vm=g.vm) }}" class="vmedit" hidden>
           <label>Name<input name="name" value="{{ g.vm }}" required maxlength="100"></label>
@@ -89,28 +96,33 @@
           <div class="inline"><button>Save</button><button type="button" class="plain" data-cancel>Cancel</button></div>
         </form>
         {% endif %}
-        {% if g.notes.description %}<p class="vmabout">{{ g.notes.description }}</p>{% endif %}
-        {% if g.notes.logins %}
-        <div class="logins">
-          {% for l in g.notes.logins %}
-          <div class="login">
-            <span class="rowicon">{{ icon('lock') }}</span>
-            <span class="cred"><small>Username</small><code>{{ l.user or '—' }}</code></span>
-            {% if l.user %}<button type="button" class="iconbtn" data-copy="{{ l.user }}" title="Copy username" aria-label="Copy username">{{ icon('copy') }}</button>{% endif %}
-            <span class="cred"><small>Password</small><code class="secret" data-secret="{{ l.password }}">{{ '•' * 8 if l.password else '—' }}</code></span>
-            {% if l.password %}
-            <button type="button" class="iconbtn" data-reveal title="Show password" aria-label="Show password">{{ icon('eye') }}</button>
-            <button type="button" class="iconbtn" data-copy="{{ l.password }}" title="Copy password" aria-label="Copy password">{{ icon('copy') }}</button>
-            {% endif %}
+        <section class="vmsec">
+          <h4>Description</h4>
+          {% if g.notes.description %}<p class="vmabout">{{ g.notes.description }}</p>
+          {% else %}<p class="note">No description yet.{% if edit %} Click Edit to add what this VM is for.{% endif %}</p>{% endif %}
+        </section>
+        <section class="vmsec">
+          <h4>Logins</h4>
+          {% if g.notes.logins %}
+          <div class="logins">
+            <div class="loginhead"><span>Username</span><span>Password</span></div>
+            {% for l in g.notes.logins %}
+            <div class="login">
+              <span class="cred"><code>{{ l.user or '—' }}</code>{% if l.user %}<button type="button" class="iconbtn" data-copy="{{ l.user }}" title="Copy username" aria-label="Copy username">{{ icon('copy') }}</button>{% endif %}</span>
+              <span class="cred"><code class="secret" data-secret="{{ l.password }}">{{ '•' * 8 if l.password else '—' }}</code>{% if l.password %}<button type="button" class="iconbtn" data-reveal title="Show password" aria-label="Show password">{{ icon('eye') }}</button><button type="button" class="iconbtn" data-copy="{{ l.password }}" title="Copy password" aria-label="Copy password">{{ icon('copy') }}</button>{% endif %}</span>
+            </div>
+            {% endfor %}
           </div>
-          {% endfor %}
-        </div>
-        {% endif %}
-        <div class="vmfiles">
-          {% for d in g.files %}{{ filerow(d, true) }}{% else %}
-          <p class="note">{{ 'Drop files here, or drag files from the list onto this folder.' if edit else 'No files yet.' }}</p>
-          {% endfor %}
-        </div>
+          {% else %}<p class="note">No logins saved.{% if edit %} Click Edit to add a username and password.{% endif %}</p>{% endif %}
+        </section>
+        <details class="vmfilesbox" {% if not g.files %}open{% endif %}>
+          <summary><span class="twisty">{{ icon('chev') }}</span>Files <small>{% if g.files %}{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }}, {{ g.size|filesize }}{% else %}none yet{% endif %}</small></summary>
+          <div class="vmfiles">
+            {% for d in g.files %}{{ filerow(d, true) }}{% else %}
+            <p class="note">{{ 'Drop files here, or drag files from the list onto this folder.' if edit else 'No files yet.' }}</p>
+            {% endfor %}
+          </div>
+        </details>
         </div>
       </details>
       {% else %}{{ filerow(g.files[0], false) }}{% endif %}

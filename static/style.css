@@ -723,13 +723,11 @@ a.tag:hover { filter: brightness(.95); }
 
 /* VMs on a wide screen: the open folder's files sit beside the list */
 main.page.wide { max-width: 1600px; }
-.vmbodyhead { display: none; }
+
 .vmlist.split { position: relative; padding-right: calc(55% + 16px); }
 .vmlist.split > .vmfolder[open] > summary { background: var(--accent-soft); border-radius: 10px; }
 .vmlist.split > .vmfolder > summary .vmdesc { display: block; }
 .vmlist.split > .vmfolder[open] > .vmbody { position: absolute; top: 0; right: 0; width: 55%; padding: 4px 0 12px 16px; border-left: 1px solid var(--line); }
-.vmlist.split .vmbodyhead { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 18px; }
-.vmlist.split .vmbodyhead img.dev, .vmlist.split .vmbodyhead .ic { width: 24px; height: 24px; }
 .vmlist.split > .vmfolder > summary .button { padding: 0 10px; }
 .vmlist.split > .vmfolder[open] > summary *:not(.tag, .typebtn) { background-color: transparent; }
 .vmlist.split > .vmfolder[open] > summary .button { background-color: var(--accent); }
@@ -774,3 +772,36 @@ main.inspector > .pagehead.under-cover > .grow { flex: 1 1 auto; }
   main.inspector > .pagehead.under-cover .headbtns { order: 3; flex-basis: 100%; padding: 0; }
   main.inspector > .pagehead.under-cover > .grow { flex-basis: 100%; padding-top: 4px; }
 }
+
+/* ---- an open VM folder: header, description, logins, then files behind a toggle ---- */
+.vmbody { padding: 4px 0 12px 36px; }
+.vmpanelhead { display: none; }
+.vmlist.split > .vmfolder[open] > .vmbody { padding: 8px 4px 16px 24px; }
+.vmlist.split .vmpanelhead { display: flex; align-items: flex-start; gap: 14px; padding-bottom: 16px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.vmpanelicon { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+.vmpanelicon img.dev, .vmpanelicon .ic { width: 36px; height: 36px; }
+.vmpanelhead h3 { margin: 2px 0 2px; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.vmpanelhead small { color: var(--muted); font-size: 13px; }
+.vmpanelhead .tags { margin-top: 6px; }
+.vmpanelhead .button { flex: none; height: 32px; padding: 0 12px; font-size: 13px; }
+.vmsec { padding: 14px 0 4px; }
+.vmsec h4 { margin: 0 0 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.vmsec .note { margin: 0; }
+.vmbody .vmabout { margin: 0; max-width: 68ch; }
+.vmbody .logins { margin: 0; gap: 0; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: hidden; background: var(--surface); }
+.loginhead, .vmbody .login { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: center; }
+.loginhead { padding: 6px 12px; font-size: 12px; color: var(--muted); background: var(--raised); border-bottom: 1px solid var(--line); }
+.vmbody .login { padding: 4px 6px 4px 12px; border-radius: 0; background: none; flex-wrap: nowrap; }
+.vmbody .login + .login { border-top: 1px solid var(--line); }
+.vmbody .cred { flex-direction: row; align-items: center; gap: 2px; min-width: 0; margin: 0; }
+.vmbody .cred code { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 4px; font-size: 14px; }
+.vmbody .cred .iconbtn { width: 28px; height: 28px; }
+.vmfilesbox { margin-top: 14px; border-top: 1px solid var(--line); }
+.vmfilesbox > summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; padding: 12px 0 8px; font-size: 14px; font-weight: 500; }
+.vmfilesbox > summary::-webkit-details-marker { display: none; }
+.vmfilesbox > summary small { font-weight: 400; color: var(--muted); }
+.vmfilesbox > summary .twisty { display: flex; transition: transform .15s var(--ease); }
+.vmfilesbox[open] > summary .twisty { transform: rotate(90deg); }
+.vmfilesbox > summary:hover { color: var(--accent); }
+.vmbody .vmfiles { padding: 0 0 4px; }
+.vmbody .vmedit { margin: 14px 0 0; }
