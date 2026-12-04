@@ -33,6 +33,10 @@
   };
   // as tall as the window allows next to the VM folders (the toolbar and card heading take the rest)
   // the viewer can hand itself over before its graph exists (it may still be loading fonts or shapes): wait for it
+  // tall diagrams get most of the window instead of a fixed 640px box
+  const cfg = JSON.parse(box.dataset.mxgraph);
+  cfg['max-height'] = Math.max(480, window.innerHeight - 180);
+  box.dataset.mxgraph = JSON.stringify(cfg);
   GraphViewer.createViewerForElement(box, viewer => {
     let tries = 0;
     const ready = () => viewer.graph ? setup(viewer)
