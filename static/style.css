@@ -734,3 +734,43 @@ main.page.wide { max-width: 1600px; }
 .vmlist.split > .vmfolder[open] > summary *:not(.tag, .typebtn) { background-color: transparent; }
 .vmlist.split > .vmfolder[open] > summary .button { background-color: var(--accent); }
 .vmlist > .filedrop { margin-top: 12px; }
+
+/* ---- Overview layout: cover and title band across the page, then content | side column ---- */
+main.inspector:has(> .cover) { max-width: 1640px; row-gap: 0; }
+main.inspector > .cover { margin: -6px 0 0; }
+main.inspector > .pagehead.under-cover { grid-column: 1 / -1; margin: -44px 0 28px; align-items: flex-start; flex-wrap: nowrap; }
+main.inspector > .cover ~ aside.right { margin-top: 0; }
+.pagehead.under-cover .grow { min-width: 0; padding-top: 50px; }
+.pagehead.under-cover h1 { margin: 0; line-height: 1.1; }
+.headmeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; }
+.headmeta .sub { margin: 0; }
+.headmeta .tags { margin: 0; }
+.headbtns { padding-top: 54px; flex-shrink: 0; }
+
+/* the three ways into the folder, first in the content column */
+.center > .jump { margin: 0 0 32px; }
+.jump a { padding: 12px 14px; }
+
+/* diagram: title, sheet tabs and zoom on one line, the edit buttons at its end */
+#diagram > .ov-head { flex-wrap: wrap; }
+#diagram > .ov-head h2 { margin-right: auto; }
+#diagram > .ov-head .vmtools { order: 0; margin: 0; justify-content: flex-start; }
+#diagram > .ov-head .vmtools .sheet-tabs button { height: 28px; }
+#diagram .vmdiagram { margin-top: 4px; }
+
+/* side column: quieter rank chips, one row of resource buttons, a plain delete at the end */
+ul.people .badge.rank { background: var(--fill-strong); color: var(--ink); font-weight: 600; }
+.res-actions { flex-wrap: nowrap; gap: 6px; }
+.res-actions form.upload-form { gap: 6px; flex-wrap: nowrap; }
+.res-actions .button { padding: 0 10px; white-space: nowrap; }
+.res-actions .add-link[open] { position: absolute; right: 0; left: 0; z-index: 5; margin-top: 40px; }
+.side-resources { position: relative; }
+.deletefolder { margin: 0; }
+.deletefolder button { height: 32px; padding: 0 4px; font-size: 13px; color: var(--muted); background: none; border: 0; box-shadow: none; }
+.deletefolder button:hover { color: var(--danger); filter: none; }
+main.inspector > .pagehead.under-cover > .grow { flex: 1 1 auto; }
+@media (max-width: 700px) {
+  main.inspector > .pagehead.under-cover { flex-wrap: wrap; }
+  main.inspector > .pagehead.under-cover .headbtns { order: 3; flex-basis: 100%; padding: 0; }
+  main.inspector > .pagehead.under-cover > .grow { flex-basis: 100%; padding-top: 4px; }
+}

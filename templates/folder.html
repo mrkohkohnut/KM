@@ -25,7 +25,6 @@
     </div>
     {% endif %}
   </div>
-<div class="center">
   {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}{% set nv = documents|selectattr('kind', 'equalto', 'vms')|list|vm_groups(folder.name)|length %}
   <header class="pagehead under-cover" style="--tint: {{ spine(folder.id) }}">
     {% if can_edit(folder.id) %}
@@ -37,8 +36,7 @@
     {% else %}<span class="headicon">{{ foldericon(folder.icon) }}</span>{% endif %}
     <div class="grow">
       <h1 class="display">{{ folder.name }}</h1>
-      <p class="sub">Overview last changed {{ readme.updated_at|when }} by {{ readme.updated_by }}</p>
-      {{ tags(folder.tags|taglist, '/') }}
+      <div class="headmeta"><span class="sub">Overview last changed {{ readme.updated_at|when }} by {{ readme.updated_by }}</span>{{ tags(folder.tags|taglist, '/') }}</div>
     </div>
     <div class="headbtns">
     {% if can_edit(folder.id) %}
@@ -53,6 +51,13 @@
     <a class="button plain" href="{{ url_for('history', pid=readme.id) }}">{{ icon('clock') }}History</a>
     </div>
   </header>
+<div class="center">
+  <nav class="jump" aria-label="In this folder">
+    <a href="{{ url_for('folder_section', fid=folder.id, section='doc') }}"><span class="jumpicon doc">{{ icon('doc') }}</span><b>Documentation</b><small>{{ nd }} file{{ '' if nd == 1 else 's' }}</small></a>
+    <a href="{{ url_for('folder_section', fid=folder.id, section='slides') }}"><span class="jumpicon slides">{{ icon('slides') }}</span><b>Slides</b><small>{{ ns }} deck{{ '' if ns == 1 else 's' }}</small></a>
+    <a href="{{ url_for('folder_section', fid=folder.id, section='vms') }}"><span class="jumpicon">{{ icon('disc') }}</span><b>VMs</b><small>{{ nv }} VM{{ '' if nv == 1 else 's' }}</small></a>
+  </nav>
+
 
   <section class="ov-section prose" id="background" data-folder="{{ folder.id }}" data-empty="{{ '' if sections.background else '1' }}"
            {% if can_edit(folder.id) %}data-save="{{ url_for('save_section', fid=folder.id, key='background') }}"{% endif %}>
@@ -68,6 +73,16 @@
            {% if can_edit(folder.id) %}data-save="{{ url_for('save_section', fid=folder.id, key='diagram') }}"{% endif %}>
     <div class="ov-head">
       <h2>Network diagram</h2>
+      {% if sections.diagram %}
+      <div class="vmtools">
+        <div data-vmsheets hidden></div>
+        <div class="sheet-tabs vmzoom" data-vmzoom hidden>
+          <button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">−</button>
+          <button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" data-zoom="fit" title="Fit the whole diagram">Fit</button>
+        </div>
+      </div>
+      {% endif %}
       {% if can_edit(folder.id) %}
       <div class="ov-tools">
         {% if sections.diagram %}
@@ -83,14 +98,6 @@
     <div class="ov-body{{ ' editable' if can_edit(folder.id) }}">
       {%- if sections.diagram %}
       {% set vms = documents|selectattr('kind', 'equalto', 'vms')|list|vm_groups(folder.name)|selectattr('vm')|map(attribute='vm')|list %}
-      <div class="vmtools">
-        <div data-vmsheets hidden></div>
-        <div class="sheet-tabs vmzoom" data-vmzoom hidden>
-          <button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">−</button>
-          <button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">+</button>
-          <button type="button" data-zoom="fit" title="Fit the whole diagram">Fit</button>
-        </div>
-      </div>
       <div class="vmdiagram" data-links='{{ device_links|tojson }}' data-vms='{{ vms|tojson }}' data-vmurl="{{ url_for('folder_section', fid=folder.id, section='vms') }}"
            {% if can_edit(folder.id) %}data-linkurl="{{ url_for('set_diagram_link', fid=folder.id) }}"{% endif %}><div data-vmdiagram data-mxgraph='{{ {"url": url_for("folder_diagram", fid=folder.id), "highlight": "#0b7a75", "nav": true, "resize": true, "auto-fit": true, "lightbox": false, "max-height": 640, "check-visible-state": false}|tojson }}'></div></div>
       {% if can_edit(folder.id) %}
@@ -115,21 +122,8 @@
     </div>
   </section>
 
-  <nav class="jump" aria-label="In this folder">
-    <a href="{{ url_for('folder_section', fid=folder.id, section='doc') }}"><span class="jumpicon doc">{{ icon('doc') }}</span><b>Documentation</b><small>{{ nd }} file{{ '' if nd == 1 else 's' }}</small></a>
-    <a href="{{ url_for('folder_section', fid=folder.id, section='slides') }}"><span class="jumpicon slides">{{ icon('slides') }}</span><b>Slides</b><small>{{ ns }} deck{{ '' if ns == 1 else 's' }}</small></a>
-    <a href="{{ url_for('folder_section', fid=folder.id, section='vms') }}"><span class="jumpicon">{{ icon('disc') }}</span><b>VMs</b><small>{{ nv }} VM{{ '' if nv == 1 else 's' }}</small></a>
-  </nav>
 </div>
 <aside class="right">
-  <section>
-    <h2>Who can edit</h2>
-    <div class="group">
-      <div class="row"><span class="rowicon person">{{ icon('person') }}</span><span class="rowtext">Admins</span></div>
-      {% for e in editors %}<div class="row"><span class="rowicon person">{{ icon('person') }}</span><span class="rowtext">{{ e[6:]|group if e.startswith('batch:') else e }}</span></div>{% endfor %}
-    </div>
-    {% if is_admin() %}<a class="more" href="/admin#perms">Change edit rights</a>{% endif %}
-  </section>
   {% set people = people_lines(sections.people) %}
   <section class="ov-section side" id="people" data-folder="{{ folder.id }}" data-lines="{{ people|join('\n') }}"
            {% if can_edit(folder.id) %}data-save="{{ url_for('save_section', fid=folder.id, key='people') }}"{% endif %}>
@@ -182,11 +176,11 @@
     {% if can_edit(folder.id) %}
     <div class="res-actions">
       <form method="post" action="{{ url_for('add_resources', fid=folder.id) }}" enctype="multipart/form-data" class="upload-form">
-        <label class="button plain">{{ icon('upload') }}Add file<input type="file" name="file" multiple hidden></label>
-        <label class="button plain">{{ icon('folder') }}Add folder<input type="file" name="file" webkitdirectory hidden></label>
+        <label class="button plain">{{ icon('upload') }}File<input type="file" name="file" multiple hidden></label>
+        <label class="button plain">{{ icon('folder') }}Folder<input type="file" name="file" webkitdirectory hidden></label>
       </form>
       <details class="add-link">
-        <summary class="button plain">{{ icon('link') }}Add link</summary>
+        <summary class="button plain">{{ icon('link') }}Link</summary>
         <form method="post" action="{{ url_for('add_resources', fid=folder.id) }}" class="stack">
           <input name="title" placeholder="Title" aria-label="Link title">
           <input name="url" placeholder="https://… or /folder/1" required aria-label="Link address">
@@ -194,19 +188,22 @@
         </form>
       </details>
     </div>
-    <p class="note">Or drop files or folders here.</p>
+    <p class="note">Add a file, folder or link, or drop files here.</p>
     {% endif %}
   </section>
-  {% if is_admin() %}
   <section>
-    <h2>Admin</h2>
+    <h2>Who can edit</h2>
     <div class="group">
-      <form method="post" action="{{ url_for('delete_folder', fid=folder.id) }}"
-            data-confirm="Delete the folder “{{ folder.name }}”, its overview, documents, slides and VM list? This can't be undone from KM. Page history stays in the database.">
-        <button class="row danger">{{ icon('trash') }}<span class="rowtext">Delete folder</span></button>
-      </form>
+      <div class="row"><span class="rowicon person">{{ icon('person') }}</span><span class="rowtext">Admins</span></div>
+      {% for e in editors %}<div class="row"><span class="rowicon person">{{ icon('person') }}</span><span class="rowtext">{{ e[6:]|group if e.startswith('batch:') else e }}</span></div>{% endfor %}
     </div>
+    {% if is_admin() %}<a class="more" href="/admin#perms">Change edit rights</a>{% endif %}
   </section>
+  {% if is_admin() %}
+  <form method="post" action="{{ url_for('delete_folder', fid=folder.id) }}" class="deletefolder"
+        data-confirm="Delete the folder “{{ folder.name }}”, its overview, documents, slides and VM list? This can't be undone from KM. Page history stays in the database.">
+    <button class="plain danger">{{ icon('trash') }}Delete this folder</button>
+  </form>
   {% endif %}
 </aside>
 {% endblock %}

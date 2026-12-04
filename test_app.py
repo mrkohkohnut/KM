@@ -70,7 +70,7 @@ post("/admin/perm", folder_id=str(old), subject="batch:0521")
 post("/who", name="0521-nic")
 assert post(f"/folder/{old}/delete").status_code == 403
 post("/who", name="admin", pin="1234")
-assert b"Delete folder" in c.get(f"/folder/{old}").data
+assert b"Delete this folder" in c.get(f"/folder/{old}").data
 assert post(f"/folder/{old}/delete").status_code == 302
 assert c.get(f"/folder/{old}").status_code == 404 and b"Old page" not in c.get("/search?q=zebra").data
 assert not sqlite3.connect(km.DB_PATH).execute("SELECT 1 FROM pages WHERE folder_id=? UNION SELECT 1 FROM perms WHERE folder_id=?", (old, old)).fetchone()
@@ -81,7 +81,7 @@ post("/folders", name="Sections")
 sec = sqlite3.connect(km.DB_PATH).execute("SELECT id FROM folders WHERE name='Sections'").fetchone()[0]
 page_html = c.get(f"/folder/{sec}").data
 assert page_html.count(b'class="pen"') == 3 and b"Done by" in page_html and b"<h2>Resources</h2>" in page_html
-assert page_html.index(b"Who can edit") < page_html.index(b"<h2>Done by</h2>") < page_html.index(b"<h2>Resources</h2>")  # side column
+assert page_html.index(b"<h2>Done by</h2>") < page_html.index(b"<h2>Resources</h2>") < page_html.index(b"Who can edit")  # side column
 # cover picture: an image chosen per folder, stored with the overview's files; removable
 assert c.post(f"/folder/{sec}/cover", data={"file": (io.BytesIO(b"x"), "notes.txt")}, content_type="multipart/form-data").status_code == 302
 assert sqlite3.connect(km.DB_PATH).execute("SELECT cover FROM folders WHERE id=?", (sec,)).fetchone()[0] is None  # not an image
@@ -305,7 +305,7 @@ for path, data in (("Tools", b"a"), ("Tools/scripts", b"bb")):
 res = km.UPLOADS / "Docs" / "Resources"
 assert (res / "Tools" / "x.txt").read_bytes() == b"a" and (res / "Tools" / "scripts" / "x.txt").read_bytes() == b"bb"
 page = c.get(f"/folder/{dfid}").data.decode()
-assert 'class="resfolder"' in page and "2 files" in page and "scripts/x.txt" in page and "Add folder" in page
+assert 'class="resfolder"' in page and "2 files" in page and "scripts/x.txt" in page and "webkitdirectory" in page
 r = c.get(f"/folder/{dfid}/resources/folder/Tools.zip")  # the whole folder, subfolders kept
 import zipfile as zf
 z = zf.ZipFile(io.BytesIO(r.get_data()))
