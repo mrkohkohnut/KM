@@ -241,6 +241,14 @@ sw = sqlite3.connect(km.DB_PATH).execute("SELECT id FROM documents WHERE name='s
 assert c.get(f"/document/{sw}/download").status_code == 200 and c.get(f"/folder/{dfid}/vm/Core switch/download").status_code == 200
 assert "switch.ovf" in page and ".km-vm.json" not in page  # the notes file isn't listed
 c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Firewall"})  # taken: refused
+real_rename = km.os.rename
+def busy(*a):
+    raise PermissionError(13, "Permission denied")
+km.os.rename = busy  # Windows refusing the rename (a file in the folder is open): a message, not a server error
+r = c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Core 2", "description": "kept"}, follow_redirects=True)
+km.os.rename = real_rename
+assert r.status_code == 200 and "in use" in r.data.decode() and (vmdir / "Core switch").exists()
+assert km.vm_notes(vmdir / "Core switch")["description"] == "kept"
 assert (vmdir / "Core switch").exists()
 c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Switch", "description": "", "user": [], "password": []})
 # the page sends each file as the raw body (?name=&vm=): saved straight into place, under a hidden name until whole

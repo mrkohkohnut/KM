@@ -174,7 +174,7 @@ async function moveTo(urls, vm) {
     const fd = new FormData();
     fd.append('vm', vm);
     const r = await fetch(url, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } });
-    if (!r.ok) { alert('Moving failed (' + r.status + ').'); break; }
+    if (!r.ok) { alert((await r.json().catch(() => ({}))).error || 'Moving failed (' + r.status + ').'); break; }
   }
   location.reload();
 }

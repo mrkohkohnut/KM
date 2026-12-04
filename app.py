@@ -860,6 +860,13 @@ def vm_of(url):
 VM_NOTES = ".km-vm.json"  # in each VM folder: its description and logins (hidden, so not listed as a file)
 
 
+def same_file(a, b):
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
 def vm_notes(where):
     try:
         return json.loads((where / VM_NOTES).read_text())
@@ -1019,7 +1026,15 @@ def vm_move(did):
     src, dest = upload_path(d["url"]), where / safe_name(d["name"])
     if src != dest:
         where.mkdir(parents=True, exist_ok=True)
-        os.replace(src, dest)
+        try:
+            os.replace(src, dest)
+        except OSError as e:  # the file is open on PC1 (VMware, Explorer, a download)
+            app.logger.warning("Moving %s to %s failed: %r", src, dest, e)
+            msg = f"Couldn't move {d['name']}: PC1 says it is in use ({e.strerror or e}). Close it and try again."
+            if request.headers.get("X-Requested-With") == "fetch":
+                return {"error": msg}, 409
+            flash(msg)
+            return redirect(url_for("folder_section", fid=d["folder_id"], section="vms"))
         url = url_for_file(dest)
         db().execute("DELETE FROM document_versions WHERE document_id IN (SELECT id FROM documents WHERE url=? AND id<>?)", (url, did))
         db().execute("DELETE FROM documents WHERE url=? AND id<>?", (url, did))
@@ -1046,13 +1061,21 @@ def vm_edit(fid, vm):
     name = safe_name(request.form.get("name", ""), "") or where.name
     if name != where.name:
         dest = vm_dir(folder, name)
-        if dest.exists() and dest.resolve() != where.resolve():
+        back = url_for("folder_section", fid=fid, section="vms") + f"#vm-{where.name}"
+        if dest.exists() and not same_file(dest, where):  # on Windows "switch" and "Switch" are the same folder
             flash(f"There is already a folder called {name}.")
-            return redirect(url_for("folder_section", fid=fid, section="vms") + f"#vm-{where.name}")
+            return redirect(back)
         moved = [(r["id"], dest / upload_path(r["url"]).name)
                  for r in db().execute("SELECT id, url FROM documents WHERE folder_id=? AND kind='vms'", (fid,)).fetchall()
                  if vm_of(r["url"]) == where.name]
-        os.rename(where, dest)  # a change of case only also works on Windows
+        try:
+            os.rename(where, dest)
+        except OSError as e:  # Windows refuses while something has a file in it open (VMware, Explorer, an upload)
+            app.logger.warning("Renaming %s to %s failed: %r", where, dest, e)
+            flash(f"Couldn't rename {where.name} to {name}: PC1 says a file in it is in use ({e.strerror or e}). "
+                  "Close anything using it (the VM in VMware, the folder in Explorer, an upload) and try again. "
+                  "The description and logins were saved.")
+            return redirect(back)
         links = diagram_links(folder)
         if where.name in links.values():
             save_diagram_links(folder, {k: name if v == where.name else v for k, v in links.items()})
