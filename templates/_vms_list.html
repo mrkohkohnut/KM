@@ -1,7 +1,7 @@
 {# The VMs list: VM folders (open to see their files) and loose files such as ISOs. Editors can make folders, drop
    files from the PC onto a folder to upload them into it, and drag files between folders. Uses folder, docs, icon. #}
 {% from "_icons.html" import icon, devicon, tags %}
-{% set edit = can_edit(folder.id) %}{% set tag = request.args.get('tag', '') %}
+{% set edit = can_edit(folder.id) %}{% set drop %}<b>Drop files or a whole folder here</b> to add them. Drop onto a folder to put them in it, and drag files onto a folder to move them.{% endset %}{% set tag = request.args.get('tag', '') %}
 {% macro filerow(d, inside) %}
       <div class="docrow vmfile" {% if edit %}draggable="true" data-move="{{ url_for('vm_move', did=d.id) }}"{% endif %}>
         {% if edit %}<input type="checkbox" class="pick" aria-label="Select {{ d.name }}" title="Select (or Ctrl-click / Shift-click the row)"><span class="grip" title="Drag onto a folder">{{ icon('grip') }}</span>{% endif %}
@@ -115,9 +115,10 @@
       </details>
       {% else %}{{ filerow(g.files[0], false) }}{% endif %}
       {% endfor %}
+      {% if edit %}<div class="filedrop">{{ drop }}</div>{% endif %}
     </div>
     {% elif not edit %}<p class="note">Nothing here yet.</p>{% endif %}
-    {% if edit %}
-    <div class="filedrop"><b>Drop files or a whole folder here</b> to add them. Drop onto a folder to put them in it, and drag files onto a folder to move them.</div>
+    {% if edit and not groups %}
+    <div class="filedrop">{{ drop }}</div>
     {% endif %}
     <p class="note"><b>Download VM</b> (folders with a .vmx) downloads the whole folder as one .tar: extract it (right-click, Extract All, or <code>tar -xf name.tar</code>), then double-click the .vmx to open it in VMware with its network adapters. <b>Open in VMware</b> (folders with only an .ovf) downloads an .ova that VMware imports when opened. Big files upload faster if you copy them on PC1 straight into <code>C:\km\files\{{ folder.name }}\VMs</code> (a subfolder there is a folder here).</p>

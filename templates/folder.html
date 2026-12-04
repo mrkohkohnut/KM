@@ -3,8 +3,6 @@
 {% block crumbs %}{% with items = [(folder.name, None)] %}{% include "_crumbs.html" %}{% endwith %}{% endblock %}
 {% block tree %}{% with open_folder = folder.id, current = 'folder' %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
 {% block body %}
-<div class="center">
-  {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}{% set nv = documents|selectattr('kind', 'equalto', 'vms')|list|vm_groups(folder.name)|length %}
   <div class="cover has-cover" style="--tint: {{ spine(folder.id) }}">
     <img src="{{ cover_of(folder) }}" alt="">
     {% if can_edit(folder.id) %}
@@ -27,6 +25,8 @@
     </div>
     {% endif %}
   </div>
+<div class="center">
+  {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}{% set nv = documents|selectattr('kind', 'equalto', 'vms')|list|vm_groups(folder.name)|length %}
   <header class="pagehead under-cover" style="--tint: {{ spine(folder.id) }}">
     {% if can_edit(folder.id) %}
     <button type="button" class="headicon typebtn" data-pop=".iconpop" data-typeurl="{{ url_for('folder_meta', fid=folder.id) }}" data-type="{{ folder.icon or '' }}" title="Change the icon" aria-label="Change the folder's icon">{{ foldericon(folder.icon) }}</button>
