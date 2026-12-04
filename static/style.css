@@ -346,6 +346,9 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .vmfolder.flash { animation: flash 1.6s var(--ease); }
 @keyframes flash { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
 .vmdiagram-card { margin-bottom: 16px; }
+.vmdiagram-card { text-align: center; }
+.vmdiagram-card > :not(.vmsheets) { text-align: left; }
+.vmsheets { margin-bottom: 8px; }
 /* VMs with a diagram: the diagram on the left (it stays in view), the VM folders on the right */
 .vmsplit { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(420px, 1fr); gap: 16px; align-items: start; }
 .vmsplit > .card { margin: 0; }

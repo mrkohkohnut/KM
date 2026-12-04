@@ -65,12 +65,26 @@
         marks.push(m);
         found.add(f.name);
       });
-      const missing = folders.filter(f => !found.has(f.name)).map(f => f.name);
-      if (linking) note.textContent = 'Click a device to choose which VM folder it opens. Click Done when finished.';
-      else {
-        note.textContent = found.size ? 'Click an outlined device to open its VM folder.' : 'No device in this sheet opens a VM folder yet.';
-        if (missing.length) note.textContent += ` Not in the diagram: ${missing.join(', ')}.` + (modeBtn ? ' Use Link devices to link them.' : '');
-      }
+      note.textContent = linking ? 'Click a device to choose which VM folder it opens. Click Done when finished.'
+        : found.size ? 'Click a device to open its VM folder and download the VM.'
+        : 'No device in this sheet opens a VM folder yet.' + (modeBtn ? ' Use Link devices to link them.' : '');
+    }
+    // sheet tabs, the same as the network diagram on the overview
+    const tabs = document.querySelector('[data-vmsheets]'), sheets = [...(viewer.diagrams || [])];
+    if (tabs && sheets.length > 1) {
+      tabs.className = 'sheet-tabs vmsheets';
+      tabs.setAttribute('role', 'tablist');
+      const show = i => [...tabs.children].forEach((b, j) => b.setAttribute('aria-selected', String(i === j)));
+      sheets.forEach((d, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.textContent = d.getAttribute('name') || `Page ${i + 1}`;
+        b.addEventListener('click', () => { viewer.selectPage(i); show(i); picker && (picker.hidden = true); });
+        tabs.append(b);
+      });
+      show(viewer.currentPage || 0);
+      tabs.hidden = false;
     }
     // the viewer keeps draw.io's own mouse handling switched off, so find the device under the pointer directly
     const cellAt = e => {
