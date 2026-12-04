@@ -347,8 +347,12 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 @keyframes flash { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
 .vmdiagram-card { margin-bottom: 16px; }
 .vmdiagram-card { text-align: center; }
-.vmdiagram-card > :not(.vmsheets) { text-align: left; }
-.vmsheets { margin-bottom: 8px; }
+.vmdiagram-card > :not(.vmtools) { text-align: left; }
+.vmtools { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.vmtools .sheet-tabs { margin: 0; }
+.vmtools [hidden] { display: none; }
+.vmzoom button { min-width: 32px; padding: 0 10px; font-size: 15px; }
+.vmzoom button[data-zoom="fit"] { font-size: 13px; }
 /* VMs with a diagram: the diagram on the left (it stays in view), the VM folders on the right */
 .vmsplit { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(420px, 1fr); gap: 16px; align-items: start; }
 .vmsplit > .card { margin: 0; }

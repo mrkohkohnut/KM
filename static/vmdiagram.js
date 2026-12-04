@@ -72,7 +72,7 @@
     // sheet tabs, the same as the network diagram on the overview
     const tabs = document.querySelector('[data-vmsheets]'), sheets = [...(viewer.diagrams || [])];
     if (tabs && sheets.length > 1) {
-      tabs.className = 'sheet-tabs vmsheets';
+      tabs.className = 'sheet-tabs';
       tabs.setAttribute('role', 'tablist');
       const show = i => [...tabs.children].forEach((b, j) => b.setAttribute('aria-selected', String(i === j)));
       sheets.forEach((d, i) => {
@@ -85,6 +85,29 @@
       });
       show(viewer.currentPage || 0);
       tabs.hidden = false;
+    }
+    // zoom: − / + around the current view, Fit back to the whole sheet; zoomed in, the diagram scrolls
+    const zoom = document.querySelector('[data-vmzoom]');
+    if (zoom) {
+      const c = graph.container, height = c.offsetHeight;
+      c.style.setProperty('overflow', 'auto', 'important');  // the viewer would grow the box with every zoom
+      c.style.setProperty('height', height + 'px', 'important');
+      c.style.setProperty('max-height', height + 'px', 'important');
+      const fit = () => {
+        const b = graph.getGraphBounds(), s = graph.view.scale, w = c.clientWidth - 16, h = height - 16;
+        const scale = Math.min(1, w / (b.width / s), h / (b.height / s));
+        graph.view.scaleAndTranslate(scale, (w / scale - b.width / s) / 2 - (b.x / s - graph.view.translate.x) + 8 / scale,
+          (h / scale - b.height / s) / 2 - (b.y / s - graph.view.translate.y) + 8 / scale);
+      };
+      zoom.addEventListener('click', e => {
+        const what = e.target.closest('[data-zoom]')?.dataset.zoom;
+        if (what === 'in') graph.zoomIn();
+        else if (what === 'out') graph.zoomOut();
+        else if (what === 'fit') fit();
+        if (picker) picker.hidden = true;
+      });
+      tabs?.addEventListener('click', () => setTimeout(fit));  // a new sheet starts fitted
+      zoom.hidden = false;
     }
     // the viewer keeps draw.io's own mouse handling switched off, so find the device under the pointer directly
     const cellAt = e => {
