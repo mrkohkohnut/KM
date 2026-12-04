@@ -17,6 +17,7 @@ import tarfile
 import time
 import urllib.parse
 import urllib.request
+import zlib
 from itertools import groupby
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -244,11 +245,11 @@ def load_user():
 @app.after_request
 def security_headers(resp):
     resp.headers["Content-Security-Policy"] = (
-        "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; "
+        "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://viewer.diagrams.net; "
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
-        "img-src 'self' data: blob:; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
+        "img-src 'self' data: blob: https://viewer.diagrams.net; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
         f" frame-src https://embed.diagrams.net {office_origin()}; "
-        "connect-src 'self' https://cdn.jsdelivr.net")
+        "connect-src 'self' https://cdn.jsdelivr.net https://viewer.diagrams.net")  # draw.io shapes (e.g. Cisco icons)
     resp.headers["Content-Security-Policy"] = resp.headers["Content-Security-Policy"].replace(
         "script-src 'self'", f"script-src 'self' {office_origin()}")
     resp.headers["X-Content-Type-Options"] = "nosniff"
@@ -504,8 +505,10 @@ def folder_section(fid, section):
         sync_vms(fid, f["name"])
     documents = db().execute("SELECT * FROM documents WHERE folder_id=? ORDER BY name COLLATE NOCASE", (fid,)).fetchall()
     pages = db().execute("SELECT * FROM pages WHERE folder_id=? AND is_readme=0 ORDER BY title", (fid,)).fetchall()
+    readme = db().execute("SELECT html FROM pages WHERE folder_id=? AND is_readme=1", (fid,)).fetchone()
+    has_diagram = section == "vms" and readme and bool(overview_sections(readme["html"])["diagram"])
     return render_template("folder_section.html", folder=f, section=section, title=SECTION_VIEWS[section], kind=section,
-                           documents=documents, pages=pages, KINDS=KINDS)
+                           documents=documents, pages=pages, KINDS=KINDS, has_diagram=has_diagram)
 
 
 @app.route("/page/<int:pid>")
@@ -878,6 +881,45 @@ def vm_groups(docs, folder=None):
 
 
 app.jinja_env.filters["vm_groups"] = vm_groups
+
+
+def drawio_xml_from_png(data):
+    """The diagram draw.io keeps inside the PNGs it exports (a tEXt "mxfile" chunk, or zTXt in older ones)."""
+    if not data.startswith(b"\x89PNG"):
+        return None
+    i = 8
+    while i + 8 <= len(data):
+        n, kind = int.from_bytes(data[i:i + 4], "big"), data[i + 4:i + 8]
+        body = data[i + 8:i + 8 + n]
+        if kind in (b"tEXt", b"zTXt") and b"\0" in body:
+            key, value = body.split(b"\0", 1)
+            if key in (b"mxfile", b"mxGraphModel"):
+                if kind == b"zTXt":
+                    value = zlib.decompress(value[1:])
+                return urllib.parse.unquote(value.decode("latin-1"))
+        i += 12 + n
+    return None
+
+
+@app.route("/folder/<int:fid>/diagram.drawio")
+def folder_diagram(fid):
+    """The folder's network diagram as draw.io XML (every sheet), for the clickable diagram on the VMs page."""
+    readme = get_or_404("SELECT html FROM pages WHERE folder_id=? AND is_readme=1", fid)
+    html = overview_sections(readme["html"])["diagram"]
+    source = re.search(r'data-source="(/uploads/[^"]+)"', html)
+    picture = re.search(r'<img\b[^>]*\bsrc="(/uploads/[^"]+)"', html)
+    try:
+        if source:
+            xml = upload_path(htmllib.unescape(source.group(1))).read_text(errors="replace")
+        elif picture:
+            xml = drawio_xml_from_png(upload_path(htmllib.unescape(picture.group(1))).read_bytes())
+        else:
+            xml = None
+    except OSError:
+        xml = None
+    if not xml:
+        abort(404)
+    return app.response_class(xml, mimetype="application/xml")
 
 
 @app.route("/folder/<int:fid>/vm/<vm>/download")

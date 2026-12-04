@@ -5,6 +5,14 @@
 {% block tree %}{% with open_folder = folder.id, current = 'section:' ~ section %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
 {% block body %}
 <div class="center">
+  {% if has_diagram %}
+  <section class="card vmdiagram-card">
+    <div class="cardhead"><h2>{{ icon('globe') }}Network diagram</h2>
+      <a class="button plain" href="{{ url_for('folder', fid=folder.id) }}#diagram">{{ icon('pencil') }}Edit on the overview</a></div>
+    <div class="vmdiagram"><div data-vmdiagram data-mxgraph='{{ {"url": url_for("folder_diagram", fid=folder.id), "highlight": "#0b7a75", "nav": true, "resize": true, "auto-fit": true, "lightbox": false, "toolbar": "pages zoom layers", "toolbar-nohide": true, "toolbar-position": "top", "max-height": 560}|tojson }}'></div></div>
+    <p class="note" data-vmdiagram-note>Loading the diagram…</p>
+  </section>
+  {% endif %}
   {% if section in KINDS %}{% include "_section_docs.html" %}
   {% else %}
   <section class="card">
@@ -20,3 +28,7 @@
   {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}{% if has_diagram %}
+<script src="{{ url_for('static', filename='vendor/drawio-viewer-32.8.0.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vmdiagram.js') }}"></script>
+{% endif %}{% endblock %}

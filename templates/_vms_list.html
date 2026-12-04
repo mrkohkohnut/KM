@@ -75,6 +75,7 @@
           <div class="inline"><button>Save</button><button type="button" class="plain" data-cancel>Cancel</button></div>
         </form>
         {% endif %}
+        {% if g.notes.description %}<p class="vmabout">{{ g.notes.description }}</p>{% endif %}
         {% if g.notes.logins %}
         <div class="logins">
           {% for l in g.notes.logins %}

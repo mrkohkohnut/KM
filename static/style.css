@@ -313,7 +313,7 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .doclist { margin: 4px 0; }
 .docrow { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--line); }
 .docrow:last-child { border-bottom: 0; }
-.vmfolder { border-bottom: 1px solid var(--line); border-radius: var(--r-ctl); transition: background .15s var(--ease), box-shadow .15s var(--ease); }
+.vmfolder { scroll-margin-top: 72px; border-bottom: 1px solid var(--line); border-radius: var(--r-ctl); transition: background .15s var(--ease), box-shadow .15s var(--ease); }
 .vmfolder:last-child { border-bottom: 0; }
 .vmfolder > summary { list-style: none; cursor: pointer; border-bottom: 0; padding-left: 4px; }
 .vmfolder > summary::-webkit-details-marker { display: none; }
@@ -340,6 +340,13 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .newvm input { flex: 1; min-width: 0; }
 .vmfolder .upload-form { display: contents; }
 .vmdesc { display: block; font-size: 14px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vmfolder[open] .vmdesc { display: none; }
+.vmabout { margin: 0 8px 12px 36px; font-size: 15px; line-height: 1.55; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+.vmfolder.flash { animation: flash 1.6s var(--ease); }
+@keyframes flash { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
+.vmdiagram-card { margin-bottom: 16px; }
+.vmdiagram { display: flex; justify-content: center; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: auto; min-height: 120px; }
+.vmdiagram > div { max-width: 100%; }
 .logins { display: flex; flex-direction: column; gap: 4px; margin: 0 8px 8px 36px; }
 .login { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--raised); }
 .login .rowicon { margin-right: 8px; }

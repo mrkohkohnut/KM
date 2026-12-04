@@ -315,3 +315,9 @@ document.querySelectorAll('form[data-usernames]').forEach(form => {
   };
   form.addEventListener('input', update);
 });
+
+// A link to a VM folder (#vm-Name, e.g. from the left-hand tree) opens it.
+{
+  const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  if (target?.matches('details')) { target.open = true; target.scrollIntoView({ block: 'start' }); }
+}

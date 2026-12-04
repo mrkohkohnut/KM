@@ -1,3 +1,4 @@
+import urllib.parse
 """Run: python test_app.py   (uses a throwaway data folder)"""
 import io, json, os, re, shutil, sqlite3, tempfile, urllib.parse
 
@@ -245,6 +246,19 @@ assert not list((vmdir / "Raw").glob(".part-*"))
 r = c.post(f"/folder/{dfid}/resources?name=notes.pdf", data=b"%PDF", headers={"X-Requested-With": "fetch", "Content-Type": "application/octet-stream"})
 assert r.status_code == 200 and "notes.pdf" in c.get(f"/folder/{dfid}").data.decode()
 post(f"/folder/{dfid}/vm/Raw/delete")
+# the VMs page shows the overview's network diagram (draw.io viewer) once there is one; its XML comes from the
+# .drawio file, or from inside the PNG for diagrams saved before sheets existed
+assert c.get(f"/folder/{dfid}/diagram.drawio").status_code == 404 and b"data-vmdiagram" not in c.get(f"/folder/{dfid}/vms").data
+lab = '<mxfile><diagram name="Lab"><mxGraphModel><root><mxCell id="0"/></root></mxGraphModel></diagram></mxfile>'
+src = km.store("lab.drawio", lambda p: p.write_text(lab), "Docs", "Overview")
+post(f"/folder/{dfid}/section/diagram", html=f'<div class="drawio-sheets" data-source="{src}"><figure data-sheet="Lab"><img data-drawio="1" src="/uploads/x.png" alt="Lab"></figure></div>')
+assert c.get(f"/folder/{dfid}/diagram.drawio").data.decode() == lab
+assert b"data-vmdiagram" in c.get(f"/folder/{dfid}/vms").data and b"drawio-viewer" in c.get(f"/folder/{dfid}/vms").data
+import struct, zlib as zl
+chunk = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zl.crc32(kind + body))
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", b"\0" * 13) + chunk(b"tEXt", b"mxfile\0" + urllib.parse.quote(lab).encode()) + chunk(b"IEND", b"")
+assert km.drawio_xml_from_png(png) == lab and km.drawio_xml_from_png(b"not a png") is None
+post(f"/folder/{dfid}/section/diagram", html="")
 # a VMware folder (.vmx): the whole folder as <vm>.tar, network settings and all; nothing to download in an empty one
 (vmdir / "Win10").mkdir()
 for n, data in (("Win10.vmx", b'ethernet0.connectionType = "custom"'), ("Win10.vmdk", b"V" * 700), ("Win10.nvram", b"N")):
