@@ -23,6 +23,15 @@
     history.replaceState(null, '', '#' + encodeURIComponent(f.el.id));
   }
 
+  // draw.io writes its own icons as paths on its site (img/lib/...): fetch them from there, not from PC1
+  mxUrlConverter.prototype.updateBaseUrl = function () {
+    this.baseDomain = location.protocol + '//' + location.host;  // "/uploads/..." stays on KM
+    this.baseUrl = 'https://app.diagrams.net/';
+  };
+  // as tall as the window allows next to the VM folders (the toolbar and card heading take the rest)
+  const cfg = JSON.parse(box.dataset.mxgraph);
+  cfg['max-height'] = Math.max(360, window.innerHeight - 240);
+  box.dataset.mxgraph = JSON.stringify(cfg);
   // the viewer can hand itself over before its graph exists (it may still be loading fonts or shapes): wait for it
   GraphViewer.createViewerForElement(box, viewer => {
     let tries = 0;

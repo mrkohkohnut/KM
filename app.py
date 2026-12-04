@@ -247,7 +247,7 @@ def security_headers(resp):
     resp.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://viewer.diagrams.net; "
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
-        "img-src 'self' data: blob: https://viewer.diagrams.net; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
+        "img-src 'self' data: blob: https:; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
         f" frame-src https://embed.diagrams.net {office_origin()}; "
         "connect-src 'self' https://cdn.jsdelivr.net https://viewer.diagrams.net")  # draw.io shapes (e.g. Cisco icons)
     resp.headers["Content-Security-Policy"] = resp.headers["Content-Security-Policy"].replace(

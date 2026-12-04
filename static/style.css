@@ -99,6 +99,7 @@ body.shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-hei
 /* page layouts inside the workspace */
 main { width: 100%; padding: 32px 32px 80px; }
 main.page { max-width: 1060px; }
+main.page.wide { max-width: 1760px; }
 main.inspector { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; align-items: start; max-width: 1400px; }
 main.full { display: flex; flex-direction: column; height: calc(100vh - 56px); padding: 16px 20px 20px; }
 main.gate { max-width: 440px; margin: 0 auto; padding-top: 12vh; }
@@ -345,6 +346,11 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .vmfolder.flash { animation: flash 1.6s var(--ease); }
 @keyframes flash { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
 .vmdiagram-card { margin-bottom: 16px; }
+/* VMs with a diagram: the diagram on the left (it stays in view), the VM folders on the right */
+.vmsplit { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(420px, 1fr); gap: 16px; align-items: start; }
+.vmsplit > .card { margin: 0; }
+.vmsplit .vmdiagram-card { position: sticky; top: 72px; }
+@media (max-width: 1200px) { .vmsplit { grid-template-columns: minmax(0, 1fr); } .vmsplit .vmdiagram-card { position: static; } }
 .vmdiagram { display: flex; justify-content: center; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: auto; min-height: 120px; }
 .vmdiagram > div { max-width: 100%; }
 .vmdiagram { position: relative; }
