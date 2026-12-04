@@ -226,10 +226,15 @@ assert (vmdir / "Firewall" / "fw.iso").exists() and not (vmdir / "fw.iso").exist
 assert c.get(f"/document/{fw}/download").data == b"fw"
 c.post(f"/document/{fw}/move", data={"vm": ""}, headers={"X-Requested-With": "fetch"})
 assert (vmdir / "fw.iso").exists() and not (vmdir / "Firewall" / "fw.iso").exists()
+# devices can be linked to VM folders by hand: kept per device (sheet/id), follow a folder rename
+assert c.post(f"/folder/{dfid}/diagram-links", data={"device": "p1/sw", "vm": "Switch"}).json["links"] == {"p1/sw": "Switch"}
+c.post(f"/folder/{dfid}/diagram-links", data={"device": "p1/pc", "vm": ""})  # not linked, even if its name matches
+assert km.diagram_links("Docs") == {"p1/sw": "Switch", "p1/pc": ""}
 # rename a VM folder and give it a description and logins; the files (and their links) move with it
 c.post(f"/folder/{dfid}/vm/Switch/edit", data={"name": "Core switch", "description": "IOS 15.2 core switch",
                                                 "user": ["admin", ""], "password": ["cisco123", ""]})
 assert not (vmdir / "Switch").exists() and (vmdir / "Core switch" / "switch.ovf").exists()
+assert km.diagram_links("Docs")["p1/sw"] == "Core switch"  # the diagram link follows the rename
 page = c.get(f"/folder/{dfid}/vms").data.decode()
 assert 'id="vm-Core switch"' in page and "IOS 15.2 core switch" in page and 'data-copy="cisco123"' in page and "1 login" in page
 sw = sqlite3.connect(km.DB_PATH).execute("SELECT id FROM documents WHERE name='switch.ovf'").fetchone()[0]
@@ -258,6 +263,8 @@ import struct, zlib as zl
 chunk = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zl.crc32(kind + body))
 png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", b"\0" * 13) + chunk(b"tEXt", b"mxfile\0" + urllib.parse.quote(lab).encode()) + chunk(b"IEND", b"")
 assert km.drawio_xml_from_png(png) == lab and km.drawio_xml_from_png(b"not a png") is None
+assert b"data-links=" in c.get(f"/folder/{dfid}/vms").data and b"Link devices" in c.get(f"/folder/{dfid}/vms").data
+assert km.diagram_links("Docs") == {"p1/sw": "Switch", "p1/pc": ""}  # renamed to Core switch and back further up
 post(f"/folder/{dfid}/section/diagram", html="")
 # a VMware folder (.vmx): the whole folder as <vm>.tar, network settings and all; nothing to download in an empty one
 (vmdir / "Win10").mkdir()

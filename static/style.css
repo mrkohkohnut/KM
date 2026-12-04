@@ -347,6 +347,14 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .vmdiagram-card { margin-bottom: 16px; }
 .vmdiagram { display: flex; justify-content: center; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: auto; min-height: 120px; }
 .vmdiagram > div { max-width: 100%; }
+.vmdiagram { position: relative; }
+.vmdiagram.linking { box-shadow: inset 0 0 0 2px var(--accent); }
+[data-linkmode][aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.linkpick { position: absolute; z-index: 10; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: calc(100% - 16px); padding: 12px; border-radius: var(--r-ctl); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 8px 24px rgb(0 0 0 / .14); font-size: 14px; }
+.linkpick[hidden] { display: none; }
+.linkpick b { flex-basis: 100%; }
+.linkpick select { width: auto; }
+.vmdiagram-card { position: relative; }
 .logins { display: flex; flex-direction: column; gap: 4px; margin: 0 8px 8px 36px; }
 .login { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--raised); }
 .login .rowicon { margin-right: 8px; }

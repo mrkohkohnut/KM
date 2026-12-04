@@ -508,7 +508,8 @@ def folder_section(fid, section):
     readme = db().execute("SELECT html FROM pages WHERE folder_id=? AND is_readme=1", (fid,)).fetchone()
     has_diagram = section == "vms" and readme and bool(overview_sections(readme["html"])["diagram"])
     return render_template("folder_section.html", folder=f, section=section, title=SECTION_VIEWS[section], kind=section,
-                           documents=documents, pages=pages, KINDS=KINDS, has_diagram=has_diagram)
+                           documents=documents, pages=pages, KINDS=KINDS, has_diagram=has_diagram,
+                           links=diagram_links(f["name"]) if has_diagram else {})
 
 
 @app.route("/page/<int:pid>")
@@ -901,6 +902,40 @@ def drawio_xml_from_png(data):
     return None
 
 
+DIAGRAM_LINKS = ".km-diagram-links.json"  # in <files>/<Folder>/VMs: {"<sheet id>/<shape id>": VM folder, or "" for none}
+
+
+def diagram_links(folder):
+    try:
+        return json.loads((UPLOADS / safe_name(folder) / "VMs" / DIAGRAM_LINKS).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_diagram_links(folder, links):
+    where = UPLOADS / safe_name(folder) / "VMs"
+    where.mkdir(parents=True, exist_ok=True)
+    (where / DIAGRAM_LINKS).write_text(json.dumps(links, indent=1))
+
+
+@app.post("/folder/<int:fid>/diagram-links")
+def set_diagram_link(fid):
+    """Link a device of the network diagram to a VM folder by hand (vm=name), unlink it (vm=""), or go back to
+    matching it by name (auto=1)."""
+    require_edit(fid)
+    folder = get_or_404("SELECT name FROM folders WHERE id=?", fid)["name"]
+    key = request.form.get("device", "")[:200]
+    if not key:
+        abort(400)
+    links = diagram_links(folder)
+    if request.form.get("auto"):
+        links.pop(key, None)
+    else:
+        links[key] = safe_name(request.form.get("vm", ""), "")
+    save_diagram_links(folder, links)
+    return {"links": links}
+
+
 @app.route("/folder/<int:fid>/diagram.drawio")
 def folder_diagram(fid):
     """The folder's network diagram as draw.io XML (every sheet), for the clickable diagram on the VMs page."""
@@ -1016,6 +1051,9 @@ def vm_edit(fid, vm):
                  for r in db().execute("SELECT id, url FROM documents WHERE folder_id=? AND kind='vms'", (fid,)).fetchall()
                  if vm_of(r["url"]) == where.name]
         os.rename(where, dest)  # a change of case only also works on Windows
+        links = diagram_links(folder)
+        if where.name in links.values():
+            save_diagram_links(folder, {k: name if v == where.name else v for k, v in links.items()})
         for did, p in moved:
             db().execute("UPDATE documents SET url=? WHERE id=?", (url_for_file(p), did))
             db().execute("UPDATE document_versions SET url=? WHERE document_id=?", (url_for_file(p), did))

@@ -1,13 +1,16 @@
-// VMs page: the folder's network diagram, drawn by draw.io's viewer (static/vendor). A shape whose label names a VM
-// folder ("Switch VM", "switch", "pfSense") is outlined, and clicking it opens that folder below.
+// VMs page: the folder's network diagram, drawn by draw.io's viewer (static/vendor). A device opens a VM folder when
+// it was linked to one by hand (Link devices), or else when its label names the folder ("Switch" for "Switch VM").
+// Linked devices get a dashed outline; clicking one opens its folder below.
 (() => {
   const box = document.querySelector('[data-vmdiagram]'), note = document.querySelector('[data-vmdiagram-note]');
   if (!box) return;
   if (!window.GraphViewer) { note.textContent = 'The diagram viewer did not load.'; return; }
+  const wrap = box.parentElement, picker = document.querySelector('.linkpick'), modeBtn = document.querySelector('[data-linkmode]');
+  let links = JSON.parse(wrap.dataset.links || '{}'), linking = false;
   const norm = s => s.toLowerCase().replace(/\bvms?\b/g, '').replace(/[^a-z0-9]/g, '');
   const folders = [...document.querySelectorAll('.vmfolder')].map(el => ({ el, name: el.id.slice(3), key: norm(el.id.slice(3)) }));
   const plain = html => new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
-  const match = label => {
+  const byName = label => {
     const k = norm(label);
     if (k.length < 2) return null;
     return folders.find(f => f.key === k)
@@ -19,12 +22,29 @@
     f.el.classList.remove('flash'); void f.el.offsetWidth; f.el.classList.add('flash');
     history.replaceState(null, '', '#' + encodeURIComponent(f.el.id));
   }
+
+  // the viewer can hand itself over before its graph exists (it may still be loading fonts or shapes): wait for it
   GraphViewer.createViewerForElement(box, viewer => {
+    let tries = 0;
+    const ready = () => viewer.graph ? setup(viewer)
+      : ++tries < 200 ? setTimeout(ready, 50) : (note.textContent = 'The diagram could not be drawn.');
+    ready();
+  });
+
+  function setup(viewer) {
     const graph = viewer.graph;
-    const folderOf = cell => cell && graph.model.isVertex(cell) ? match(plain(graph.convertValueToString(cell))) : null;
+    const labelOf = cell => plain(graph.convertValueToString(cell)).trim();
+    // a device is known by its sheet and its draw.io id, so renaming its label keeps the link
+    const keyOf = cell => `${viewer.diagrams?.[viewer.currentPage]?.getAttribute('id') ?? viewer.currentPage ?? 0}/${cell.id}`;
+    const folderOf = cell => {
+      if (!cell || !graph.model.isVertex(cell)) return null;
+      const key = keyOf(cell);
+      if (key in links) return folders.find(f => f.name === links[key]) || null;  // "" (not linked) or a folder
+      return byName(labelOf(cell));
+    };
     let marks = [];
     const hover = new mxCellHighlight(graph, '#0b7a75', 3);
-    function mark() {  // a dashed outline on every shape that opens a folder (again after a sheet change)
+    function mark() {  // a dashed outline on every device that opens a folder (again after a sheet change or zoom)
       marks.forEach(m => m.destroy());
       marks = [];
       const found = new Set();
@@ -37,29 +57,71 @@
         found.add(f.name);
       });
       const missing = folders.filter(f => !found.has(f.name)).map(f => f.name);
-      note.textContent = found.size ? 'Click an outlined device to open its VM folder.' : 'No device in this sheet is named like a VM folder.';
-      if (missing.length) note.textContent += ` Not in the diagram: ${missing.join(', ')}. Name a device like its folder to link it.`;
+      if (linking) note.textContent = 'Click a device to choose which VM folder it opens. Click Done when finished.';
+      else {
+        note.textContent = found.size ? 'Click an outlined device to open its VM folder.' : 'No device in this sheet opens a VM folder yet.';
+        if (missing.length) note.textContent += ` Not in the diagram: ${missing.join(', ')}.` + (modeBtn ? ' Use Link devices to link them.' : '');
+      }
     }
-    // the viewer keeps draw.io's own mouse handling switched off, so find the shape under the pointer directly
+    // the viewer keeps draw.io's own mouse handling switched off, so find the device under the pointer directly
     const cellAt = e => {
       const pt = mxUtils.convertPoint(graph.container, e.clientX, e.clientY);
       let cell = graph.getCellAt(pt.x, pt.y);
-      while (cell && !folderOf(cell) && graph.model.getParent(cell) && graph.model.isVertex(graph.model.getParent(cell))) cell = graph.model.getParent(cell);
-      return cell;
+      while (cell && !folderOf(cell) && graph.model.isVertex(graph.model.getParent(cell))) cell = graph.model.getParent(cell);
+      return cell && graph.model.isVertex(cell) ? cell : null;
     };
     graph.container.addEventListener('mousemove', e => {
-      const cell = cellAt(e), f = folderOf(cell);
-      hover.highlight(f ? graph.view.getState(cell) : null);
-      graph.container.style.cursor = f ? 'pointer' : '';
-      graph.container.title = f ? 'Open ' + f.name : '';
+      const cell = cellAt(e), f = folderOf(cell), target = linking ? cell : f && cell;
+      hover.highlight(target ? graph.view.getState(target) : null);
+      graph.container.style.cursor = target ? 'pointer' : '';
+      graph.container.title = linking && cell ? `Link ${labelOf(cell) || 'this device'}` : f ? 'Open ' + f.name : '';
     }, true);
     graph.container.addEventListener('mouseleave', () => hover.highlight(null));
     graph.container.addEventListener('click', e => {
-      const f = folderOf(cellAt(e));
+      const cell = cellAt(e);
+      if (linking && cell) { e.preventDefault(); return pick(cell, e); }
+      const f = folderOf(cell);
       if (f) { e.preventDefault(); openFolder(f); }
     }, true);  // capture: draw.io stops clicks on labels before they reach the container
     graph.model.addListener(mxEvent.CHANGE, () => setTimeout(mark));
     graph.view.addListener(mxEvent.SCALE_AND_TRANSLATE, () => setTimeout(mark));
     mark();
-  });
+
+    // ---- Link devices (editors) ----
+    if (!modeBtn || !picker) return;
+    const select = picker.querySelector('select');
+    let current = null;
+    modeBtn.addEventListener('click', () => {
+      linking = !linking;
+      modeBtn.setAttribute('aria-pressed', linking);
+      modeBtn.lastChild.textContent = linking ? 'Done' : 'Link devices';
+      wrap.classList.toggle('linking', linking);
+      if (!linking) picker.hidden = true;
+      mark();
+    });
+    function pick(cell, e) {
+      current = keyOf(cell);
+      picker.querySelector('[data-device]').textContent = `${labelOf(cell) || 'This device'} opens:`;
+      select.value = current in links ? links[current] : '*';
+      if (select.value !== (current in links ? links[current] : '*')) select.value = '*';  // a folder since deleted
+      const card = wrap.getBoundingClientRect();
+      picker.hidden = false;
+      picker.style.left = Math.max(8, Math.min(e.clientX - card.left + wrap.offsetLeft, wrap.offsetLeft + wrap.offsetWidth - picker.offsetWidth - 8)) + 'px';
+      picker.style.top = (e.clientY - card.top + wrap.offsetTop + 12) + 'px';
+      select.focus();
+    }
+    picker.querySelector('[data-cancel]').addEventListener('click', () => { picker.hidden = true; });
+    picker.addEventListener('keydown', e => { if (e.key === 'Escape') picker.hidden = true; });
+    picker.addEventListener('submit', async e => {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append('device', current);
+      if (select.value === '*') fd.append('auto', '1'); else fd.append('vm', select.value);
+      const r = await fetch(wrap.dataset.linkurl, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } });
+      if (!r.ok) return alert('Saving the link failed (' + r.status + ').');
+      links = (await r.json()).links;
+      picker.hidden = true;
+      mark();
+    });
+  }
 })();

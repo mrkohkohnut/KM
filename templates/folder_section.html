@@ -8,8 +8,22 @@
   {% if has_diagram %}
   <section class="card vmdiagram-card">
     <div class="cardhead"><h2>{{ icon('globe') }}Network diagram</h2>
-      <a class="button plain" href="{{ url_for('folder', fid=folder.id) }}#diagram">{{ icon('pencil') }}Edit on the overview</a></div>
-    <div class="vmdiagram"><div data-vmdiagram data-mxgraph='{{ {"url": url_for("folder_diagram", fid=folder.id), "highlight": "#0b7a75", "nav": true, "resize": true, "auto-fit": true, "lightbox": false, "toolbar": "pages zoom layers", "toolbar-nohide": true, "toolbar-position": "top", "max-height": 560}|tojson }}'></div></div>
+      <div class="inline">
+        {% if can_edit(folder.id) %}<button type="button" class="plain" data-linkmode aria-pressed="false">{{ icon('link') }}Link devices</button>{% endif %}
+        <a class="button plain" href="{{ url_for('folder', fid=folder.id) }}#diagram">{{ icon('pencil') }}Edit on the overview</a>
+      </div></div>
+    <div class="vmdiagram" data-links='{{ links|tojson }}' {% if can_edit(folder.id) %}data-linkurl="{{ url_for('set_diagram_link', fid=folder.id) }}"{% endif %}><div data-vmdiagram data-mxgraph='{{ {"url": url_for("folder_diagram", fid=folder.id), "highlight": "#0b7a75", "nav": true, "resize": true, "auto-fit": true, "lightbox": false, "toolbar": "pages zoom layers", "toolbar-nohide": true, "toolbar-position": "top", "max-height": 560, "check-visible-state": false}|tojson }}'></div></div>
+    {% if can_edit(folder.id) %}
+    <form class="linkpick" hidden>
+      <b data-device></b>
+      <select name="vm" aria-label="VM folder for this device">
+        <option value="*">Match by name</option>
+        <option value="">Not linked</option>
+        {% for g in documents|selectattr('kind', 'equalto', 'vms')|list|vm_groups(folder.name) if g.vm %}<option value="{{ g.vm }}">{{ g.vm }}</option>{% endfor %}
+      </select>
+      <button>Save</button><button type="button" class="plain" data-cancel>Cancel</button>
+    </form>
+    {% endif %}
     <p class="note" data-vmdiagram-note>Loading the diagram…</p>
   </section>
   {% endif %}
