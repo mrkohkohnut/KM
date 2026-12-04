@@ -387,7 +387,15 @@ DEVICE_ICONS = {"switch": "Switch", "l3switch": "Layer 3 switch", "router": "Rou
 FOLDER_ICONS = {"star": "Star", "flag": "Flag", "bolt": "Bolt", "shield": "Shield", "gamepad": "Game",
                 "building": "Office", "school": "School", "book": "Book", "heart": "Heart", "flask": "Lab",
                 "cpu": "Chip", "stack": "Servers", "cloud": "Cloud", "gear": "Gear", "rocket": "Rocket",
-                "leaf": "Leaf", "camera": "Camera", "music": "Music", "briefcase": "Business", "map": "Map"}
+                "leaf": "Leaf", "camera": "Camera", "music": "Music", "briefcase": "Business", "map": "Map",
+                "home": "Home", "globe": "Globe", "lock": "Lock", "people": "People", "terminal": "Terminal",
+                "code": "Code", "wifi": "Wi-Fi", "nodes": "Network", "database": "Database", "key": "Key",
+                "bug": "Bug", "target": "Target", "trophy": "Trophy", "crown": "Crown", "anchor": "Anchor",
+                "plane": "Plane", "sun": "Sun", "moon": "Moon", "flame": "Flame", "bell": "Bell",
+                "puzzle": "Puzzle", "palette": "Art", "film": "Film", "chat": "Chat", "cart": "Shop",
+                "bank": "Bank", "hospital": "Hospital", "tree": "Tree", "mountain": "Mountain",
+                "compass": "Compass", "bulb": "Idea", "mail": "Mail", "phone": "Phone", "truck": "Truck",
+                "headset": "Support", "graph": "Chart", "calendar": "Calendar", "paw": "Pet"}
 app.jinja_env.globals.update(DEVICE_ICONS=DEVICE_ICONS, FOLDER_ICONS=FOLDER_ICONS)
 
 
@@ -409,9 +417,11 @@ def folder_meta(fid):
     """A folder's icon and tags."""
     require_edit(fid)
     get_or_404("SELECT id FROM folders WHERE id=?", fid)
-    icon = request.form.get("icon", "")
-    db().execute("UPDATE folders SET icon=?, tags=? WHERE id=?",
-                 (icon if icon in FOLDER_ICONS else None, ", ".join(clean_tags(request.form.get("tags", ""))), fid))
+    if "icon" in request.form:  # the icon picker and the tags form each send only their own field
+        icon = request.form["icon"]
+        db().execute("UPDATE folders SET icon=? WHERE id=?", (icon if icon in FOLDER_ICONS else None, fid))
+    if "tags" in request.form:
+        db().execute("UPDATE folders SET tags=? WHERE id=?", (", ".join(clean_tags(request.form["tags"])), fid))
     db().commit()
     return redirect(url_for("folder", fid=fid))
 
@@ -618,6 +628,10 @@ def delete_page(pid):
     return redirect(url_for("folder", fid=p["folder_id"]))
 
 
+COVERS = sorted(p.stem for p in (Path(__file__).parent / "static" / "covers").glob("*.svg"))  # ready-made covers
+app.jinja_env.globals["COVERS"] = COVERS
+
+
 @app.post("/folder/<int:fid>/cover")
 def folder_cover(fid):
     """Set (upload an image) or remove (remove=1) the folder's cover picture. The old picture stays on disk."""
@@ -625,6 +639,8 @@ def folder_cover(fid):
     require_edit(fid)
     if request.form.get("remove"):
         db().execute("UPDATE folders SET cover=NULL WHERE id=?", (fid,))
+    elif request.form.get("preset") in COVERS:
+        db().execute("UPDATE folders SET cover=? WHERE id=?", (url_for("static", filename=f"covers/{request.form['preset']}.svg"), fid))
     else:
         pic = request.files.get("file")
         if not pic or Path(pic.filename or "").suffix.lower() not in IMAGES:

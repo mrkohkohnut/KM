@@ -219,11 +219,11 @@ document.querySelectorAll('.vmfolder[data-vm]').forEach(folder => {
     if (files.length) uploadFiles(card, card.dataset.upload, files, folder.dataset.vm);
   });
 });
-// VM folders: clicking the icon picks the device type (its Cisco symbol)
-const typepop = document.querySelector('.typepop');
+// Clicking a VM folder's icon picks its device type (Cisco symbol); clicking a folder's icon picks its icon
 document.querySelectorAll('.typebtn').forEach(btn => btn.addEventListener('click', e => {
   e.preventDefault();  // don't open or close the folder
   e.stopPropagation();
+  const typepop = document.querySelector(btn.dataset.pop || '.typepop');
   const was = !typepop.hidden && typepop.action.endsWith(btn.dataset.typeurl);
   typepop.hidden = was;
   if (was) return;
@@ -233,8 +233,23 @@ document.querySelectorAll('.typebtn').forEach(btn => btn.addEventListener('click
   typepop.style.left = (r.left - host.left) + 'px';
   typepop.style.top = (r.bottom - host.top + 6) + 'px';
 }));
-document.addEventListener('click', e => { if (typepop && !typepop.contains(e.target)) typepop.hidden = true; });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && typepop) typepop.hidden = true; });
+const pops = [...document.querySelectorAll('.typepop')];
+document.addEventListener('click', e => pops.forEach(p => { if (!p.contains(e.target)) p.hidden = true; }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') pops.forEach(p => { p.hidden = true; }); });
+
+// Overview: a picture pasted anywhere on the page (outside a text box) becomes the folder's cover
+const coverForm = document.querySelector('.cover-tools .upload-form');
+if (coverForm) document.addEventListener('paste', async e => {
+  if (e.target.closest('input, textarea, [contenteditable], .ProseMirror, .section-editor')) return;
+  const pic = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
+  if (!pic) return;
+  e.preventDefault();
+  const fd = new FormData();
+  fd.append('file', pic, 'pasted.' + (pic.type.split('/')[1] || 'png').replace('jpeg', 'jpg'));
+  const r = await fetch(coverForm.action, { method: 'POST', body: fd });
+  if (!r.ok) return alert('Saving the cover failed (' + r.status + ').');
+  location.reload();
+});
 // VM folders: edit panel (rename, description, logins), and logins that can be shown and copied.
 document.querySelectorAll('[data-editvm]').forEach(btn => btn.addEventListener('click', e => {
   e.preventDefault();  // a button in a <summary> would also open and close the folder

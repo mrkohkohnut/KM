@@ -10,8 +10,15 @@
     {% if can_edit(folder.id) %}
     <div class="cover-tools">
       <form method="post" action="{{ url_for('folder_cover', fid=folder.id) }}" enctype="multipart/form-data" class="upload-form">
-        <label class="button plain">{{ icon('upload') }}{{ 'Change cover' if folder.cover else 'Add cover' }}<input type="file" name="file" accept=".png,.jpg,.jpeg,.gif,.webp" hidden></label>
+        <label class="button plain" title="Or copy a picture and paste it here (Ctrl+V)">{{ icon('upload') }}{{ 'Change cover' if folder.cover else 'Add cover' }}<input type="file" name="file" accept=".png,.jpg,.jpeg,.gif,.webp" hidden></label>
       </form>
+      <details class="covers">
+        <summary class="button plain">Colours</summary>
+        <form method="post" action="{{ url_for('folder_cover', fid=folder.id) }}">
+          {% for c in COVERS %}<button name="preset" value="{{ c }}" title="{{ c|capitalize }}" aria-label="{{ c|capitalize }} cover" style="background-image: url('{{ url_for('static', filename='covers/' ~ c ~ '.svg') }}')"></button>{% endfor %}
+          <small>Or paste a picture (Ctrl+V) anywhere on this page.</small>
+        </form>
+      </details>
       {% if folder.cover %}
       <form method="post" action="{{ url_for('folder_cover', fid=folder.id) }}" data-confirm="Remove the cover picture?">
         <input type="hidden" name="remove" value="1"><button class="plain">Remove</button>
@@ -21,7 +28,13 @@
     {% endif %}
   </div>
   <header class="pagehead under-cover" style="--tint: {{ spine(folder.id) }}">
-    <span class="headicon">{{ foldericon(folder.icon) }}</span>
+    {% if can_edit(folder.id) %}
+    <button type="button" class="headicon typebtn" data-pop=".iconpop" data-typeurl="{{ url_for('folder_meta', fid=folder.id) }}" data-type="{{ folder.icon or '' }}" title="Change the icon" aria-label="Change the folder's icon">{{ foldericon(folder.icon) }}</button>
+    <form method="post" class="typepop iconpop" hidden aria-label="Folder icon">
+      <button name="icon" value="" title="Folder">{{ icon('folder') }}</button>
+      {% for k, label in FOLDER_ICONS.items() %}<button name="icon" value="{{ k }}" title="{{ label }}">{{ foldericon(k) }}</button>{% endfor %}
+    </form>
+    {% else %}<span class="headicon">{{ foldericon(folder.icon) }}</span>{% endif %}
     <div class="grow">
       <h1 class="display">{{ folder.name }}</h1>
       <p class="sub">Overview last changed {{ readme.updated_at|when }} by {{ readme.updated_by }}</p>
@@ -30,12 +43,8 @@
     <div class="headbtns">
     {% if can_edit(folder.id) %}
     <details class="foldermeta">
-      <summary class="button plain">{{ icon('pencil') }}Icon and tags</summary>
+      <summary class="button plain">{{ icon('pencil') }}Tags</summary>
       <form method="post" action="{{ url_for('folder_meta', fid=folder.id) }}" class="stack">
-        <fieldset class="iconpick"><legend>Icon</legend>
-          <label title="Folder"><input type="radio" name="icon" value="" {{ 'checked' if not folder.icon }}>{{ icon('folder') }}</label>
-          {% for k, label in FOLDER_ICONS.items() %}<label title="{{ label }}"><input type="radio" name="icon" value="{{ k }}" {{ 'checked' if folder.icon == k }}>{{ foldericon(k) }}</label>{% endfor %}
-        </fieldset>
         <label>Tags<input name="tags" value="{{ folder.tags or '' }}" placeholder="e.g. Lab, Cisco, 2026" maxlength="400"></label>
         <button>Save</button>
       </form>

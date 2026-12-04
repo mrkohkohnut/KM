@@ -260,11 +260,17 @@ assert "cisco-icons/switch.png" in page and 'class="tag"' in page
 assert 'id="vm-Switch"' in c.get(f"/folder/{dfid}/vms?tag=CISCO").data.decode()
 assert 'id="vm-Switch"' not in c.get(f"/folder/{dfid}/vms?tag=edge").data.decode()
 # a folder's icon (a draw.io symbol) and tags show on Home, in the tree and in its header; Home filters by tag
-post(f"/folder/{dfid}/meta", icon="rocket", tags="Lab, lab ,  Cisco gear")
+post(f"/folder/{dfid}/meta", icon="rocket")
+post(f"/folder/{dfid}/meta", tags="Lab, lab ,  Cisco gear")  # each form sends only its own field
 home = c.get("/").data.decode()
 assert "M14.5 4.5c2.5-1 5-1 5-1" in home and "Cisco gear" in home and "Docs" in c.get("/?tag=lab").data.decode()
 assert "No folder is tagged nothing" in c.get("/?tag=nothing").data.decode()
 post(f"/folder/{dfid}/meta", icon="router", tags="")  # a device symbol is not a folder icon
+post(f"/folder/{dfid}/cover", preset="dusk")
+assert "/static/covers/dusk.svg" in c.get("/").data.decode() and c.get("/static/covers/dusk.svg").status_code == 200
+post(f"/folder/{dfid}/cover", preset="../app")  # not a preset: nothing changes
+assert sqlite3.connect(km.DB_PATH).execute("SELECT cover FROM folders WHERE id=?", (dfid,)).fetchone()[0] == "/static/covers/dusk.svg"
+post(f"/folder/{dfid}/cover", remove="1")
 assert sqlite3.connect(km.DB_PATH).execute("SELECT icon, tags FROM folders WHERE id=?", (dfid,)).fetchone() == (None, "")
 # the page sends each file as the raw body (?name=&vm=): saved straight into place, under a hidden name until whole
 r = c.post(f"/folder/{dfid}/documents/vms?name=disk%201.vmdk&vm=Raw", data=b"R" * 5000,
