@@ -344,6 +344,7 @@ function diagramSection(section) {
     fd.append('html', html);
     const r = await fetch(section.dataset.save, {method: 'POST', body: fd});
     if (!r.ok) return alert(r.status === 403 ? 'You no longer have edit rights for this folder.' : 'Saving failed (' + r.status + ').');
+    if (body.querySelector('[data-vmdiagram]')) return location.reload();  // the viewer draws the new diagram
     body.innerHTML = (await r.json()).html;
     section.dataset.empty = '';
     body.querySelectorAll('.drawio-sheets').forEach(setupSheets);

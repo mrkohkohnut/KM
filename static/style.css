@@ -99,7 +99,6 @@ body.shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-hei
 /* page layouts inside the workspace */
 main { width: 100%; padding: 32px 32px 80px; }
 main.page { max-width: 1060px; }
-main.page.wide { max-width: 1760px; }
 main.inspector { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; align-items: start; max-width: 1400px; }
 main.full { display: flex; flex-direction: column; height: calc(100vh - 56px); padding: 16px 20px 20px; }
 main.gate { max-width: 440px; margin: 0 auto; padding-top: 12vh; }
@@ -345,20 +344,12 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .vmabout { margin: 0 8px 12px 36px; font-size: 15px; line-height: 1.55; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 .vmfolder.flash { animation: flash 1.6s var(--ease); }
 @keyframes flash { 0%, 40% { background: var(--accent-soft); } 100% { background: transparent; } }
-.vmdiagram-card { margin-bottom: 16px; }
-.vmdiagram-card { text-align: center; }
-.vmdiagram-card > :not(.vmtools) { text-align: left; }
 .vmtools { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .vmtools .sheet-tabs { margin: 0; }
 .vmtools [hidden] { display: none; }
 .vmzoom button { min-width: 32px; padding: 0 10px; font-size: 15px; }
 .vmzoom button[data-zoom="fit"] { font-size: 13px; }
 /* VMs with a diagram: the diagram on the left (it stays in view), the VM folders on the right */
-.vmsplit { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(420px, 1fr); gap: 16px; align-items: start; }
-.vmsplit > .card { margin: 0; }
-.vmsplit .vmdiagram-card { position: sticky; top: 72px; }
-@media (max-width: 1200px) { .vmsplit { grid-template-columns: minmax(0, 1fr); } .vmsplit .vmdiagram-card { position: static; } }
-.vmdiagram { display: flex; justify-content: center; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: auto; min-height: 120px; }
 .vmdiagram > div { max-width: 100%; }
 .vmdiagram { position: relative; }
 .vmdiagram.linking { box-shadow: inset 0 0 0 2px var(--accent); }
@@ -367,7 +358,6 @@ aside.right .formcard > .cardtitle { font-size: 16px; color: var(--ink); margin:
 .linkpick[hidden] { display: none; }
 .linkpick b { flex-basis: 100%; }
 .linkpick select { width: auto; }
-.vmdiagram-card { position: relative; }
 .logins { display: flex; flex-direction: column; gap: 4px; margin: 0 8px 8px 36px; }
 .login { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--raised); }
 .login .rowicon { margin-right: 8px; }
@@ -677,3 +667,28 @@ main.gate:has(.pick) { max-width: 560px; }
   .addpeople input[name=names] { flex: 1 1 160px; }
 }
 .iconbtn.copied { color: var(--accent); }
+
+/* draw.io symbols as folder and VM icons; tags */
+img.dev { width: 1.25em; height: 1.25em; object-fit: contain; display: block; }
+.ic + img.dev, .rowicon img.dev { width: 22px; height: 22px; }
+.rowicon.devrow { background: none; }
+.pagehead .headicon img.dev { width: 40px; height: 40px; }
+.thumb .placeholder img.dev { width: 56px; height: 56px; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 500; text-decoration: none; }
+a.tag:hover { filter: brightness(.95); }
+.filterbar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; }
+.headbtns { display: flex; gap: 8px; align-items: center; align-self: flex-start; padding-top: 44px; }
+.foldermeta { position: relative; }
+.foldermeta > form { position: absolute; right: 0; z-index: 20; width: min(420px, 90vw); margin-top: 6px; padding: 12px; border-radius: var(--r-ctl); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), 0 8px 24px rgb(0 0 0 / .14); }
+.iconpick { display: flex; flex-wrap: wrap; gap: 4px; border: 0; padding: 0; margin: 0; }
+.iconpick legend { padding: 0 0 4px; font-size: 13px; color: var(--muted); }
+.iconpick label { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+.iconpick label:has(input:checked) { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.iconpick input { position: absolute; opacity: 0; pointer-events: none; }
+.iconpick img.dev, .iconpick .ic { width: 28px; height: 28px; }
+.vmtype { display: flex; gap: 12px; flex-wrap: wrap; }
+.vmtype label { flex: 1 1 180px; }
+.canvas .ov-body { position: relative; }
+.canvas .vmtools { margin-top: 4px; }
+.pen[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }

@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block title %}{{ folder.name }}{% endblock %}{% block layout %}inspector{% endblock %}
-{% from "_icons.html" import icon %}
+{% from "_icons.html" import icon, devicon, tags %}
 {% block crumbs %}{% with items = [(folder.name, None)] %}{% include "_crumbs.html" %}{% endwith %}{% endblock %}
 {% block tree %}{% with open_folder = folder.id, current = 'folder' %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
 {% block body %}
@@ -21,12 +21,28 @@
     {% endif %}
   </div>
   <header class="pagehead under-cover" style="--tint: {{ spine(folder.id) }}">
-    <span class="headicon">{{ icon('folder') }}</span>
+    <span class="headicon">{{ devicon(folder.icon) }}</span>
     <div class="grow">
       <h1 class="display">{{ folder.name }}</h1>
       <p class="sub">Overview last changed {{ readme.updated_at|when }} by {{ readme.updated_by }}</p>
+      {{ tags(folder.tags|taglist, '/') }}
     </div>
+    <div class="headbtns">
+    {% if can_edit(folder.id) %}
+    <details class="foldermeta">
+      <summary class="button plain">{{ icon('pencil') }}Icon and tags</summary>
+      <form method="post" action="{{ url_for('folder_meta', fid=folder.id) }}" class="stack">
+        <fieldset class="iconpick"><legend>Icon</legend>
+          <label title="Folder"><input type="radio" name="icon" value="" {{ 'checked' if not folder.icon }}>{{ icon('folder') }}</label>
+          {% for k, label in DEVICE_ICONS.items() %}<label title="{{ label }}"><input type="radio" name="icon" value="{{ k }}" {{ 'checked' if folder.icon == k }}>{{ devicon(k) }}</label>{% endfor %}
+        </fieldset>
+        <label>Tags<input name="tags" value="{{ folder.tags or '' }}" placeholder="e.g. Lab, Cisco, 2026" maxlength="400"></label>
+        <button>Save</button>
+      </form>
+    </details>
+    {% endif %}
     <a class="button plain" href="{{ url_for('history', pid=readme.id) }}">{{ icon('clock') }}History</a>
+    </div>
   </header>
 
   <section class="ov-section prose" id="background" data-folder="{{ folder.id }}" data-empty="{{ '' if sections.background else '1' }}"
@@ -45,14 +61,42 @@
       <h2>Network diagram</h2>
       {% if can_edit(folder.id) %}
       <div class="ov-tools">
+        {% if sections.diagram %}
+        <button type="button" class="pen" data-linkmode aria-pressed="false" title="Link devices to VM folders" aria-label="Link devices to VM folders">{{ icon('link') }}</button>
+        <button type="button" class="pen" data-editdiagram title="Edit in draw.io" aria-label="Edit in draw.io">{{ icon('pencil') }}</button>
+        {% endif %}
         <button type="button" class="pen remove" title="Remove the network diagram" aria-label="Remove the network diagram" {% if not sections.diagram %}hidden{% endif %}>{{ icon('trash') }}</button>
         <button type="button" class="pen" title="Import a draw.io file from your computer" aria-label="Import a draw.io file from your computer">{{ icon('plus') }}</button>
         <input type="file" accept=".drawio,.xml,.png" hidden>
       </div>
       {% endif %}
     </div>
-    <div class="ov-body{{ ' editable' if can_edit(folder.id) }}" {% if can_edit(folder.id) and sections.diagram %}title="Click to edit in draw.io"{% endif %}>
-      {%- if sections.diagram %}{{ sections.diagram|safe }}
+    <div class="ov-body{{ ' editable' if can_edit(folder.id) }}">
+      {%- if sections.diagram %}
+      {% set vms = documents|selectattr('kind', 'equalto', 'vms')|list|vm_groups(folder.name)|selectattr('vm')|map(attribute='vm')|list %}
+      <div class="vmtools">
+        <div data-vmsheets hidden></div>
+        <div class="sheet-tabs vmzoom" data-vmzoom hidden>
+          <button type="button" data-zoom="out" title="Zoom out" aria-label="Zoom out">−</button>
+          <button type="button" data-zoom="in" title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" data-zoom="fit" title="Fit the whole diagram">Fit</button>
+        </div>
+      </div>
+      <div class="vmdiagram" data-links='{{ device_links|tojson }}' data-vms='{{ vms|tojson }}' data-vmurl="{{ url_for('folder_section', fid=folder.id, section='vms') }}"
+           {% if can_edit(folder.id) %}data-linkurl="{{ url_for('set_diagram_link', fid=folder.id) }}"{% endif %}><div data-vmdiagram data-mxgraph='{{ {"url": url_for("folder_diagram", fid=folder.id), "highlight": "#0b7a75", "nav": true, "resize": true, "auto-fit": true, "lightbox": false, "max-height": 640, "check-visible-state": false}|tojson }}'></div></div>
+      {% if can_edit(folder.id) %}
+      <form class="linkpick" hidden>
+        <b data-device></b>
+        <select name="vm" aria-label="VM folder for this device">
+          <option value="*">Match by name</option>
+          <option value="">Not linked</option>
+          {% for v in vms %}<option value="{{ v }}">{{ v }}</option>{% endfor %}
+        </select>
+        <button>Save</button><button type="button" class="plain" data-cancel>Cancel</button>
+      </form>
+      {% endif %}
+      <p class="note" data-vmdiagram-note>Loading the diagram…</p>
+      <div class="diagram-pictures" hidden>{{ sections.diagram|safe }}</div>
       {%- elif can_edit(folder.id) %}
       <div class="diagram-drop">
         <p><b>Drop a .drawio file here</b>, or click + to choose one from your computer.</p>
@@ -157,4 +201,7 @@
   {% endif %}
 </aside>
 {% endblock %}
-{% block scripts %}{% include "_editor_scripts.html" %}{% endblock %}
+{% block scripts %}{% include "_editor_scripts.html" %}{% if sections.diagram %}
+<script src="{{ url_for('static', filename='vendor/drawio-viewer-32.8.0.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vmdiagram.js') }}"></script>
+{% endif %}{% endblock %}

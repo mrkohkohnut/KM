@@ -189,8 +189,13 @@ def init_data():
         # upgrade databases created before folder overviews existed
         if "is_readme" not in [r["name"] for r in c.execute("PRAGMA table_info(pages)")]:
             c.execute("ALTER TABLE pages ADD COLUMN is_readme INTEGER NOT NULL DEFAULT 0")
-        if "cover" not in [r["name"] for r in c.execute("PRAGMA table_info(folders)")]:
+        cols = [r["name"] for r in c.execute("PRAGMA table_info(folders)")]
+        if "cover" not in cols:
             c.execute("ALTER TABLE folders ADD COLUMN cover TEXT")  # the folder's cover picture (URL)
+        if "icon" not in cols:
+            c.execute("ALTER TABLE folders ADD COLUMN icon TEXT")  # a DEVICE_ICONS key, or NULL for the folder icon
+        if "tags" not in cols:
+            c.execute("ALTER TABLE folders ADD COLUMN tags TEXT")  # comma-separated
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_overview_per_folder ON pages(folder_id) WHERE is_readme=1")
         for r in c.execute("SELECT id FROM folders WHERE id NOT IN (SELECT folder_id FROM pages WHERE is_readme=1)").fetchall():
             write_page(c, None, r["id"], "Overview", README_TEMPLATE, "KM", is_readme=1)
@@ -371,6 +376,38 @@ def home():
     return render_template("home.html", folders=folders, recent=recent, aars=aars, tree=explorer())
 
 
+# draw.io network symbols (static/vendor/drawio-icons, from draw.io's clip art) for folders and VM folders
+DEVICE_ICONS = {"server": "Server", "rack": "Rack server", "switch": "Switch", "router": "Router",
+                "firewall": "Firewall", "client": "Client PC", "laptop": "Laptop", "wireless": "Wireless",
+                "database": "Database", "cloud": "Cloud / internet", "camera": "Camera", "other": "Network"}
+app.jinja_env.globals["DEVICE_ICONS"] = DEVICE_ICONS
+
+
+def clean_tags(text):
+    """Tags typed as "lab, cisco, Lab": trimmed, duplicates (any case) dropped, at most 10 of 30 characters."""
+    out = []
+    for t in re.split(r"[,;\n]", text or ""):
+        t = re.sub(r"\s+", " ", t).strip()[:30]
+        if t and t.lower() not in (o.lower() for o in out):
+            out.append(t)
+    return out[:10]
+
+
+app.jinja_env.filters["taglist"] = lambda text: clean_tags(text) if isinstance(text, str) else list(text or [])
+
+
+@app.post("/folder/<int:fid>/meta")
+def folder_meta(fid):
+    """A folder's icon and tags."""
+    require_edit(fid)
+    get_or_404("SELECT id FROM folders WHERE id=?", fid)
+    icon = request.form.get("icon", "")
+    db().execute("UPDATE folders SET icon=?, tags=? WHERE id=?",
+                 (icon if icon in DEVICE_ICONS else None, ", ".join(clean_tags(request.form.get("tags", ""))), fid))
+    db().commit()
+    return redirect(url_for("folder", fid=fid))
+
+
 def all_folders():
     return db().execute("""SELECT f.*, (SELECT COUNT(*) FROM documents WHERE folder_id=f.id) AS n,
                            MAX((SELECT MAX(updated_at) FROM documents WHERE folder_id=f.id),
@@ -428,7 +465,7 @@ def folder(fid):
                            folders=all_folders(), links=page_links(readme["html"]),
                            sections=overview_sections(readme["html"]), SECTIONS=SECTIONS, people_lines=people_lines,
                            people_html=people_html,
-                           documents=documents, KINDS=KINDS)
+                           documents=documents, KINDS=KINDS, device_links=diagram_links(f["name"]))
 
 
 # Done by: one person per line ("ME4A KOH JUNYANG NICHOLAS"), shown as a tidy list with initials and rank.
@@ -507,11 +544,8 @@ def folder_section(fid, section):
         sync_vms(fid, f["name"])
     documents = db().execute("SELECT * FROM documents WHERE folder_id=? ORDER BY name COLLATE NOCASE", (fid,)).fetchall()
     pages = db().execute("SELECT * FROM pages WHERE folder_id=? AND is_readme=0 ORDER BY title", (fid,)).fetchall()
-    readme = db().execute("SELECT html FROM pages WHERE folder_id=? AND is_readme=1", (fid,)).fetchone()
-    has_diagram = section == "vms" and readme and bool(overview_sections(readme["html"])["diagram"])
     return render_template("folder_section.html", folder=f, section=section, title=SECTION_VIEWS[section], kind=section,
-                           documents=documents, pages=pages, KINDS=KINDS, has_diagram=has_diagram,
-                           links=diagram_links(f["name"]) if has_diagram else {})
+                           documents=documents, pages=pages, KINDS=KINDS)
 
 
 @app.route("/page/<int:pid>")
@@ -1056,8 +1090,10 @@ def vm_edit(fid, vm):
         abort(404)
     logins = [{"user": u.strip(), "password": p.strip()}
               for u, p in zip(request.form.getlist("user"), request.form.getlist("password")) if u.strip() or p.strip()]
+    kind = request.form.get("type", "")
     (where / VM_NOTES).write_text(json.dumps({"description": request.form.get("description", "").strip()[:500],
-                                              "logins": logins[:20]}, indent=1))
+                                              "logins": logins[:20], "type": kind if kind in DEVICE_ICONS else "",
+                                              "tags": clean_tags(request.form.get("tags", ""))}, indent=1))
     name = safe_name(request.form.get("name", ""), "") or where.name
     if name != where.name:
         dest = vm_dir(folder, name)

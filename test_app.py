@@ -250,7 +250,20 @@ km.os.rename = real_rename
 assert r.status_code == 200 and "in use" in r.data.decode() and (vmdir / "Core switch").exists()
 assert km.vm_notes(vmdir / "Core switch")["description"] == "kept"
 assert (vmdir / "Core switch").exists()
-c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Switch", "description": "", "user": [], "password": []})
+c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Switch", "description": "", "user": [], "password": [],
+                                                    "type": "switch", "tags": "Core, cisco, Cisco"})
+assert {k: km.vm_notes(vmdir / "Switch")[k] for k in ("type", "tags")} == {"type": "switch", "tags": ["Core", "cisco"]}
+page = c.get(f"/folder/{dfid}/vms").data.decode()
+assert "drawio-icons/switch.png" in page and 'class="tag"' in page
+assert 'id="vm-Switch"' in c.get(f"/folder/{dfid}/vms?tag=CISCO").data.decode()
+assert 'id="vm-Switch"' not in c.get(f"/folder/{dfid}/vms?tag=edge").data.decode()
+# a folder's icon (a draw.io symbol) and tags show on Home, in the tree and in its header; Home filters by tag
+post(f"/folder/{dfid}/meta", icon="router", tags="Lab, lab ,  Cisco gear")
+home = c.get("/").data.decode()
+assert "drawio-icons/router.png" in home and "Cisco gear" in home and "Docs" in c.get("/?tag=lab").data.decode()
+assert "No folder is tagged nothing" in c.get("/?tag=nothing").data.decode()
+post(f"/folder/{dfid}/meta", icon="../../etc", tags="")
+assert sqlite3.connect(km.DB_PATH).execute("SELECT icon, tags FROM folders WHERE id=?", (dfid,)).fetchone() == (None, "")
 # the page sends each file as the raw body (?name=&vm=): saved straight into place, under a hidden name until whole
 r = c.post(f"/folder/{dfid}/documents/vms?name=disk%201.vmdk&vm=Raw", data=b"R" * 5000,
            headers={"X-Requested-With": "fetch", "Content-Type": "application/octet-stream"})
@@ -259,19 +272,21 @@ assert not list((vmdir / "Raw").glob(".part-*"))
 r = c.post(f"/folder/{dfid}/resources?name=notes.pdf", data=b"%PDF", headers={"X-Requested-With": "fetch", "Content-Type": "application/octet-stream"})
 assert r.status_code == 200 and "notes.pdf" in c.get(f"/folder/{dfid}").data.decode()
 post(f"/folder/{dfid}/vm/Raw/delete")
-# the VMs page shows the overview's network diagram (draw.io viewer) once there is one; its XML comes from the
-# .drawio file, or from inside the PNG for diagrams saved before sheets existed
-assert c.get(f"/folder/{dfid}/diagram.drawio").status_code == 404 and b"data-vmdiagram" not in c.get(f"/folder/{dfid}/vms").data
+# the overview shows the network diagram in draw.io's viewer once there is one (the VMs page doesn't); its XML comes
+# from the .drawio file, or from inside the PNG for diagrams saved before sheets existed
+assert c.get(f"/folder/{dfid}/diagram.drawio").status_code == 404 and b"data-vmdiagram" not in c.get(f"/folder/{dfid}").data
 lab = '<mxfile><diagram name="Lab"><mxGraphModel><root><mxCell id="0"/></root></mxGraphModel></diagram></mxfile>'
 src = km.store("lab.drawio", lambda p: p.write_text(lab), "Docs", "Overview")
 post(f"/folder/{dfid}/section/diagram", html=f'<div class="drawio-sheets" data-source="{src}"><figure data-sheet="Lab"><img data-drawio="1" src="/uploads/x.png" alt="Lab"></figure></div>')
 assert c.get(f"/folder/{dfid}/diagram.drawio").data.decode() == lab
-assert b"data-vmdiagram" in c.get(f"/folder/{dfid}/vms").data and b"drawio-viewer" in c.get(f"/folder/{dfid}/vms").data
+ov = c.get(f"/folder/{dfid}").data.decode()
+assert "data-vmdiagram" in ov and "drawio-viewer" in ov and "data-vmdiagram" not in c.get(f"/folder/{dfid}/vms").data.decode()
+assert '"Switch"' in ov.split("data-vms=")[1][:80] and "data-linkmode" in ov and "data-editdiagram" in ov and 'class="diagram-pictures" hidden' in ov
 import struct, zlib as zl
 chunk = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zl.crc32(kind + body))
 png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", b"\0" * 13) + chunk(b"tEXt", b"mxfile\0" + urllib.parse.quote(lab).encode()) + chunk(b"IEND", b"")
 assert km.drawio_xml_from_png(png) == lab and km.drawio_xml_from_png(b"not a png") is None
-assert b"data-links=" in c.get(f"/folder/{dfid}/vms").data and b"Link devices" in c.get(f"/folder/{dfid}/vms").data
+assert '"p1/sw": "Switch"' in ov and f'data-vmurl="/folder/{dfid}/vms"' in ov
 assert km.diagram_links("Docs") == {"p1/sw": "Switch", "p1/pc": ""}  # renamed to Core switch and back further up
 post(f"/folder/{dfid}/section/diagram", html="")
 # Resources take folders too: a dropped or picked folder keeps its structure and is listed as one folder

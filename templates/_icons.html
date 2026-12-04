@@ -31,3 +31,13 @@
 {%- endif -%}
 </svg>
 {%- endmacro %}
+
+{# A folder's or VM's draw.io symbol (static/vendor/drawio-icons), else the line icon #}
+{% macro devicon(key, fallback='folder') -%}
+{% if key in DEVICE_ICONS %}<img class="dev" src="/static/vendor/drawio-icons/{{ key }}.png" alt="" title="{{ DEVICE_ICONS[key] }}">{% else %}{{ icon(fallback) }}{% endif %}
+{%- endmacro %}
+
+{# Tag chips; with href, each one filters the list it links to #}
+{% macro tags(list, href=None) -%}
+{% if list %}<span class="tags">{% for t in list %}{% if href %}<a class="tag" href="{{ href }}?tag={{ t|urlencode }}">{{ t }}</a>{% else %}<span class="tag">{{ t }}</span>{% endif %}{% endfor %}</span>{% endif %}
+{%- endmacro %}

@@ -1,14 +1,22 @@
-// VMs page: the folder's network diagram, drawn by draw.io's viewer (static/vendor). A device opens a VM folder when
-// it was linked to one by hand (Link devices), or else when its label names the folder ("Switch" for "Switch VM").
-// Linked devices get a dashed outline; clicking one opens its folder below.
+// Overview: the folder's network diagram, drawn by draw.io's viewer (static/vendor). A device opens its VM folder on
+// the VMs page when it was linked to one by hand (Link devices), or else when its label names the folder ("Switch"
+// for "Switch VM"). Linked devices get a dashed outline. The draw.io pictures stay hidden for editing.
 (() => {
   const box = document.querySelector('[data-vmdiagram]'), note = document.querySelector('[data-vmdiagram-note]');
   if (!box) return;
-  if (!window.GraphViewer) { note.textContent = 'The diagram viewer did not load.'; return; }
-  const wrap = box.parentElement, picker = document.querySelector('.linkpick'), modeBtn = document.querySelector('[data-linkmode]');
+  const wrap = box.parentElement, pictures = document.querySelector('.diagram-pictures');
+  const fallback = msg => {  // show the plain pictures instead
+    note.textContent = msg;
+    pictures.hidden = false;
+    wrap.hidden = true;
+    pictures.querySelectorAll('.drawio-sheets').forEach(setupSheets);
+  };
+  document.querySelector('[data-editdiagram]')?.addEventListener('click', () => pictures.querySelector('img[data-drawio]')?.click());
+  if (!window.GraphViewer) return fallback('The diagram viewer did not load.');
+  const picker = document.querySelector('.linkpick'), modeBtn = document.querySelector('[data-linkmode]');
   let links = JSON.parse(wrap.dataset.links || '{}'), linking = false;
   const norm = s => s.toLowerCase().replace(/\bvms?\b/g, '').replace(/[^a-z0-9]/g, '');
-  const folders = [...document.querySelectorAll('.vmfolder')].map(el => ({ el, name: el.id.slice(3), key: norm(el.id.slice(3)) }));
+  const folders = JSON.parse(wrap.dataset.vms || '[]').map(name => ({ name, key: norm(name) }));
   const plain = html => new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
   const byName = label => {
     const k = norm(label);
@@ -16,12 +24,7 @@
     return folders.find(f => f.key === k)
       || folders.find(f => f.key.length > 2 && k.length > 2 && (k.includes(f.key) || f.key.includes(k))) || null;
   };
-  function openFolder(f) {
-    f.el.open = true;
-    f.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    f.el.classList.remove('flash'); void f.el.offsetWidth; f.el.classList.add('flash');
-    history.replaceState(null, '', '#' + encodeURIComponent(f.el.id));
-  }
+  const openFolder = f => { location.href = wrap.dataset.vmurl + '#' + encodeURIComponent('vm-' + f.name); };
 
   // draw.io writes its own icons as paths on its site (img/lib/...): fetch them from there, not from PC1
   mxUrlConverter.prototype.updateBaseUrl = function () {
@@ -29,14 +32,11 @@
     this.baseUrl = 'https://app.diagrams.net/';
   };
   // as tall as the window allows next to the VM folders (the toolbar and card heading take the rest)
-  const cfg = JSON.parse(box.dataset.mxgraph);
-  cfg['max-height'] = Math.max(360, window.innerHeight - 240);
-  box.dataset.mxgraph = JSON.stringify(cfg);
   // the viewer can hand itself over before its graph exists (it may still be loading fonts or shapes): wait for it
   GraphViewer.createViewerForElement(box, viewer => {
     let tries = 0;
     const ready = () => viewer.graph ? setup(viewer)
-      : ++tries < 200 ? setTimeout(ready, 50) : (note.textContent = 'The diagram could not be drawn.');
+      : ++tries < 200 ? setTimeout(ready, 50) : fallback('The diagram could not be drawn, so here are the pictures.');
     ready();
   });
 
@@ -65,9 +65,9 @@
         marks.push(m);
         found.add(f.name);
       });
-      note.textContent = linking ? 'Click a device to choose which VM folder it opens. Click Done when finished.'
-        : found.size ? 'Click a device to open its VM folder and download the VM.'
-        : 'No device in this sheet opens a VM folder yet.' + (modeBtn ? ' Use Link devices to link them.' : '');
+      note.textContent = linking ? 'Click a device to choose which VM folder it opens. Click the link button again when finished.'
+        : found.size ? 'Click a device to open its VM folder.'
+        : 'No device in this sheet opens a VM folder yet.' + (modeBtn ? ' Use the link button to link them.' : '');
     }
     // sheet tabs, the same as the network diagram on the overview
     const tabs = document.querySelector('[data-vmsheets]'), sheets = [...(viewer.diagrams || [])];
@@ -140,7 +140,7 @@
     modeBtn.addEventListener('click', () => {
       linking = !linking;
       modeBtn.setAttribute('aria-pressed', linking);
-      modeBtn.lastChild.textContent = linking ? 'Done' : 'Link devices';
+      modeBtn.title = linking ? 'Done linking' : 'Link devices to VM folders';
       wrap.classList.toggle('linking', linking);
       if (!linking) picker.hidden = true;
       mark();

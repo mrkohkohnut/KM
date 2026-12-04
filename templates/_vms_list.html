@@ -1,6 +1,7 @@
 {# The VMs list: VM folders (open to see their files) and loose files such as ISOs. Editors can make folders, drop
    files from the PC onto a folder to upload them into it, and drag files between folders. Uses folder, docs, icon. #}
-{% set edit = can_edit(folder.id) %}
+{% from "_icons.html" import icon, devicon, tags %}
+{% set edit = can_edit(folder.id) %}{% set tag = request.args.get('tag', '') %}
 {% macro filerow(d, inside) %}
       <div class="docrow vmfile" {% if edit %}draggable="true" data-move="{{ url_for('vm_move', did=d.id) }}"{% endif %}>
         {% if edit %}<input type="checkbox" class="pick" aria-label="Select {{ d.name }}" title="Select (or Ctrl-click / Shift-click the row)"><span class="grip" title="Drag onto a folder">{{ icon('grip') }}</span>{% endif %}
@@ -36,16 +37,17 @@
       <button>Create</button><button type="button" class="plain" data-cancel>Cancel</button>
     </form>
     {% endif %}
+    {% if tag %}<p class="filterbar">Showing VMs tagged <span class="tag">{{ tag }}</span> <a href="{{ url_for('folder_section', fid=folder.id, section='vms') }}">Show all</a></p>{% endif %}
     {% if groups %}
     <div class="doclist">
-      {% for g in groups %}
+      {% for g in groups if not tag or (g.vm and tag|lower in (g.notes.tags or [])|map('lower')) %}
       {% if g.vm %}
       <details class="vmfolder" id="vm-{{ g.vm }}" {% if edit %}data-vm="{{ g.vm }}"{% endif %} {% if not g.files %}open{% endif %}>
         <summary class="docrow">
           <span class="twisty">{{ icon('chev') }}</span>
           <span class="docmain">
-            <span class="rowicon">{{ icon('folder') }}</span>
-            <span class="rowtext"><span class="rowtitle">{{ g.vm }}</span>
+            <span class="rowicon{{ ' devrow' if g.notes.type }}">{{ devicon(g.notes.type) }}</span>
+            <span class="rowtext"><span class="rowtitle">{{ g.vm }}</span>{{ tags(g.notes.tags, url_for('folder_section', fid=folder.id, section='vms')) }}
               {% if g.notes.description %}<span class="vmdesc">{{ g.notes.description }}</span>{% endif %}
               <small>{% if g.files %}{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }} · {{ g.size|filesize }}{% else %}Empty{% endif %}{% if g.notes.logins %} · {{ g.notes.logins|length }} login{{ '' if g.notes.logins|length == 1 else 's' }}{% endif %}</small></span>
           </span>
@@ -64,6 +66,10 @@
         {% if edit %}
         <form method="post" action="{{ url_for('vm_edit', fid=folder.id, vm=g.vm) }}" class="vmedit" hidden>
           <label>Name<input name="name" value="{{ g.vm }}" required maxlength="100"></label>
+          <div class="vmtype">
+            <label>Type<select name="type"><option value="">Folder</option>{% for k, label in DEVICE_ICONS.items() %}<option value="{{ k }}" {{ 'selected' if g.notes.type == k }}>{{ label }}</option>{% endfor %}</select></label>
+            <label>Tags<input name="tags" value="{{ (g.notes.tags or [])|join(', ') }}" placeholder="e.g. Core, Cisco" maxlength="400"></label>
+          </div>
           <label>Description<textarea name="description" rows="2" maxlength="500" placeholder="What this VM is, e.g. Core switch, IOS 15.2">{{ g.notes.description }}</textarea></label>
           <fieldset>
             <legend>Logins</legend>

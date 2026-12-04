@@ -1,11 +1,11 @@
 {# Left-hand file tree like VS Code's Explorer. Expects: open_folder (id), current ('folder', 'doc:5', 'page:3'). #}
-{% from "_icons.html" import icon %}
+{% from "_icons.html" import icon, devicon %}
 <nav class="explorer" aria-label="Folders and files">
     {% for f in explorer() %}
     {% set here = f.id == open_folder %}
     <details class="tree-folder" data-key="f{{ f.id }}" {% if here %}open{% endif %} style="--tint: {{ spine(f.id) }}">
       <summary>
-        <span class="twisty">{{ icon('chev') }}</span><span class="tinted">{{ icon('folder') }}</span><span class="grow">{{ f.name }}</span>
+        <span class="twisty">{{ icon('chev') }}</span><span class="tinted">{{ devicon(f.icon) }}</span><span class="grow">{{ f.name }}</span>
       </summary>
       <div class="tree-children">
         <a href="{{ url_for('folder', fid=f.id) }}" class="leaf" {% if here and current == 'folder' %}aria-current="page"{% endif %}><span class="ic-info">{{ icon('info') }}</span><span class="grow">Overview</span></a>
@@ -16,7 +16,7 @@
             {% if kind == 'vms' %}
             {% for g in f.vms|vm_groups(f.name) %}
             <a href="{{ url_for('folder_section', fid=f.id, section='vms') ~ '#vm-' ~ g.vm if g.vm else url_for('document_download', did=g.files[0].id) }}" class="leaf" title="{{ g.vm or g.files[0].name }}">
-              <span class="ic-vms">{{ icon('folder' if g.vm else 'disc') }}</span><span class="grow">{{ g.vm or g.files[0].name }}</span></a>
+              <span class="ic-vms">{{ devicon(g.notes.type) if g.vm else icon('disc') }}</span><span class="grow">{{ g.vm or g.files[0].name }}</span></a>
             {% else %}<span class="leaf empty">No VMs yet</span>{% endfor %}
             {% else %}
             {% for d in f[kind] %}

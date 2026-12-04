@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon %}
+{% from "_icons.html" import icon, devicon, tags %}
 {% block title %}Home{% endblock %}{% block layout %}inspector{% endblock %}
 {% block body %}
 <div class="center">
@@ -17,19 +17,22 @@
     </details>
     {% endif %}
   </header>
+  {% set tag = request.args.get('tag', '') %}
+  {% if tag %}<p class="filterbar">Showing folders tagged <span class="tag">{{ tag }}</span> <a href="/">Show all</a></p>{% endif %}
   {% if tree %}
   <ul class="wall">
-    {% for f in tree %}
+    {% for f in tree if not tag or tag|lower in f.tags|taglist|map('lower') %}
     <li style="--tint: {{ spine(f.id) }}">
       <a href="{{ url_for('folder', fid=f.id) }}">
-        <span class="thumb{{ ' has-cover' if f.cover }}">{% if f.cover %}<img src="{{ f.cover }}" alt="" loading="lazy">{% else %}<span class="placeholder">{{ icon('folder') }}</span>{% endif %}</span>
+        <span class="thumb{{ ' has-cover' if f.cover }}">{% if f.cover %}<img src="{{ f.cover }}" alt="" loading="lazy">{% else %}<span class="placeholder">{{ devicon(f.icon) }}</span>{% endif %}</span>
         <span class="walltext">
-          <span class="wallname"><span class="tinted">{{ icon('folder') }}</span>{{ f.name }}</span>
+          <span class="wallname"><span class="tinted">{{ devicon(f.icon) }}</span>{{ f.name }}</span>
           <small>{{ f.doc|length }} document{{ '' if f.doc|length == 1 else 's' }}, {{ f.slides|length }} slide deck{{ '' if f.slides|length == 1 else 's' }}, {% set nv = f.vms|vm_groups(f.name)|length %}{{ nv }} VM{{ '' if nv == 1 else 's' }}</small>
+          {{ tags(f.tags|taglist) }}
         </span>
       </a>
     </li>
-    {% endfor %}
+    {% else %}<li class="note">No folder is tagged {{ tag }}.</li>{% endfor %}
   </ul>
   {% else %}
   <div class="emptystate"><p>{% if is_admin() %}Create the first folder with New folder. Each one gets an overview with a background and a network diagram.{% else %}There are no folders yet. An admin needs to create one.{% endif %}</p></div>
