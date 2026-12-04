@@ -266,6 +266,17 @@ assert km.drawio_xml_from_png(png) == lab and km.drawio_xml_from_png(b"not a png
 assert b"data-links=" in c.get(f"/folder/{dfid}/vms").data and b"Link devices" in c.get(f"/folder/{dfid}/vms").data
 assert km.diagram_links("Docs") == {"p1/sw": "Switch", "p1/pc": ""}  # renamed to Core switch and back further up
 post(f"/folder/{dfid}/section/diagram", html="")
+# Resources take folders too: a dropped or picked folder keeps its structure and is listed as one folder
+for path, data in (("Tools", b"a"), ("Tools/scripts", b"bb")):
+    r = c.post(f"/folder/{dfid}/resources?name=x.txt&vm=Tools&dir={path}", data=data,
+               headers={"X-Requested-With": "fetch", "Content-Type": "application/octet-stream"})
+    assert r.status_code == 200
+res = km.UPLOADS / "Docs" / "Resources"
+assert (res / "Tools" / "x.txt").read_bytes() == b"a" and (res / "Tools" / "scripts" / "x.txt").read_bytes() == b"bb"
+page = c.get(f"/folder/{dfid}").data.decode()
+assert 'class="resfolder"' in page and "2 files" in page and "scripts/x.txt" in page and "Add folder" in page
+post(f"/folder/{dfid}/resources/folder/Tools/delete")
+assert 'class="resfolder"' not in c.get(f"/folder/{dfid}").data.decode() and "notes.pdf" in c.get(f"/folder/{dfid}").data.decode()
 # a VMware folder (.vmx): the whole folder as <vm>.tar, network settings and all; nothing to download in an empty one
 (vmdir / "Win10").mkdir()
 for n, data in (("Win10.vmx", b'ethernet0.connectionType = "custom"'), ("Win10.vmdk", b"V" * 700), ("Win10.nvram", b"N")):

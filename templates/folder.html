@@ -89,7 +89,27 @@
   <section class="side-resources" id="resources" {% if can_edit(folder.id) %}data-upload="{{ url_for('add_resources', fid=folder.id) }}"{% endif %}>
     <h2>Resources</h2>
     <div class="group">
-      {% for r in resources %}
+      {% for g in resources|res_groups %}
+      {% if g.folder %}
+      <details class="resfolder">
+        <summary class="row resrow">
+          <span class="resmain">
+            <span class="rowicon file">{{ icon('folder') }}</span>
+            <span class="rowtext"><span>{{ g.folder }}</span><small>{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }} · {{ g.size|filesize }}</small></span>
+          </span>
+          {% if can_edit(folder.id) %}
+          <form method="post" action="{{ url_for('delete_resource_folder', fid=folder.id, name=g.folder) }}" data-confirm="Remove the folder {{ g.folder }} and its {{ g.files|length }} files from Resources?">
+            <button class="iconbtn danger" title="Remove {{ g.folder }}" aria-label="Remove {{ g.folder }}">{{ icon('trash') }}</button>
+          </form>
+          {% endif %}
+        </summary>
+        <div class="resfiles">
+          {% for x in g.files %}
+          <a href="{{ x.r.url }}" title="{{ x.path }}"><span>{{ x.path }}</span><small>{{ x.r.size|filesize }}</small></a>
+          {% endfor %}
+        </div>
+      </details>
+      {% else %}{% set r = g.item %}
       {% set web = r.kind == 'link' and not r.url.startswith('/') %}
       <div class="row resrow">
         <a class="resmain" href="{{ r.url }}" {% if web %}target="_blank" rel="noopener"{% endif %} title="{{ r.title }}">
@@ -102,12 +122,14 @@
         </form>
         {% endif %}
       </div>
+      {% endif %}
       {% else %}<div class="row"><span class="rowtext note">No files or links yet.</span></div>{% endfor %}
     </div>
     {% if can_edit(folder.id) %}
     <div class="res-actions">
       <form method="post" action="{{ url_for('add_resources', fid=folder.id) }}" enctype="multipart/form-data" class="upload-form">
         <label class="button plain">{{ icon('upload') }}Add file<input type="file" name="file" multiple hidden></label>
+        <label class="button plain">{{ icon('folder') }}Add folder<input type="file" name="file" webkitdirectory hidden></label>
       </form>
       <details class="add-link">
         <summary class="button plain">{{ icon('link') }}Add link</summary>
@@ -118,7 +140,7 @@
         </form>
       </details>
     </div>
-    <p class="note">Or drop files here.</p>
+    <p class="note">Or drop files or folders here.</p>
     {% endif %}
   </section>
   {% if is_admin() %}

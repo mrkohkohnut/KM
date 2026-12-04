@@ -1199,10 +1199,20 @@ def add_resources(fid):
     """Upload files (any type) or add a link (title + URL)."""
     get_or_404("SELECT id FROM folders WHERE id=?", fid)
     require_edit(fid)
+    sub = [safe_name(p, "") for p in request.values.get("dir", "").split("/")]
+    sub = [p for p in sub if p][:8]  # a folder that was dropped or picked keeps its structure under Resources
     for f in uploaded_files():
-        if f.filename:
+        if not f.filename:
+            continue
+        if sub:
+            where = UPLOADS / safe_name(folder_name(fid)) / "Resources" / Path(*sub)
+            where.mkdir(parents=True, exist_ok=True)
+            path = unique_path(where, safe_name(Path(f.filename).name))
+            save_whole(f)(path)
+            url = url_for_file(path)
+        else:
             url = store(f.filename, save_whole(f), folder_name(fid), "Resources")
-            add_resource(db(), fid, "file", f.filename, url, upload_path(url).stat().st_size, g.user["name"])
+        add_resource(db(), fid, "file", Path(f.filename).name, url, upload_path(url).stat().st_size, g.user["name"])
     link = request.form.get("url", "").strip()
     if link:
         if not re.match(r"(https?://|/)\S+$", link) or link.startswith("//"):
@@ -1212,6 +1222,45 @@ def add_resources(fid):
     db().commit()
     if request.headers.get("X-Requested-With") == "fetch":
         return {"ok": 1}
+    return redirect(url_for("folder", fid=fid) + "#resources")
+
+
+def res_folder(url):
+    """The folder a Resources file was added in ("" for a single file), and its path inside that folder."""
+    parts = file_rel(url).split("/")
+    return (parts[2], "/".join(parts[3:])) if len(parts) >= 4 and parts[1] == "Resources" else ("", "")
+
+
+def res_groups(resources):
+    """Resources as shown: links and single files one by one, files added as a folder together under it."""
+    out, folders = [], {}
+    for r in resources:
+        name, inside = res_folder(r["url"]) if r["kind"] == "file" else ("", "")
+        if not name:
+            out.append({"folder": "", "item": r})
+        elif name not in folders:
+            folders[name] = {"folder": name, "files": [], "size": 0}
+            out.append(folders[name])
+        if name:
+            folders[name]["files"].append({"r": r, "path": inside})
+            folders[name]["size"] += r["size"] or 0
+    for g in folders.values():
+        g["files"].sort(key=lambda x: x["path"].lower())
+    return sorted(out, key=lambda g: (not g["folder"], 0))  # folders first, the rest as before
+
+
+app.jinja_env.filters["res_groups"] = res_groups
+
+
+@app.post("/folder/<int:fid>/resources/folder/<name>/delete")
+def delete_resource_folder(fid, name):
+    """Remove a folder of files from Resources (like single files, they stay on PC1)."""
+    require_edit(fid)
+    for r in db().execute("SELECT id, url FROM resources WHERE folder_id=? AND kind='file'", (fid,)).fetchall():
+        if res_folder(r["url"])[0] == name:
+            db().execute("DELETE FROM resources WHERE id=?", (r["id"],))
+    db().commit()
+    flash(f"Removed the folder {name} from Resources.")
     return redirect(url_for("folder", fid=fid) + "#resources")
 
 

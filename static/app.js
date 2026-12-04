@@ -53,7 +53,7 @@ document.querySelectorAll('.drawio-sheets').forEach(setupSheets);
 
 // Documentation and Slides: picking files uploads them straight away; files can also be dropped on the card.
 // Uploads (file picker or drop) go up with a progress bar: VM images can be many GB.
-function upload(card, url, files, into) {
+function uploadFiles(card, url, files, into) {
   // One request per file: each file is saved as soon as it arrives, PC1 never has to hold the whole batch at once,
   // and one failed file doesn't lose the others.
   const total = files.reduce((n, f) => n + f.size, 0), gb = n => (n / 1024 ** 3).toFixed(n < 1024 ** 3 ? 2 : 1);
@@ -81,9 +81,11 @@ function upload(card, url, files, into) {
       return location.reload();
     }
     const f = files[i], xhr = new XMLHttpRequest();
-    const vm = into ?? (f.vmFolder || (f.webkitRelativePath || '').split('/').slice(0, -1)[0]);  // the VM folder it goes in
+    // the folder it came from (a dropped or picked folder keeps its structure): dir is its whole path, vm its top folder
+    const dir = into ?? (f.relDir ?? (f.webkitRelativePath || '').split('/').slice(0, -1).join('/'));
+    const vm = into ?? dir.split('/')[0];
     // the file itself is the request body (no form around it): PC1 saves it as it reads it, without an extra copy
-    const query = new URLSearchParams({ name: f.name, ...(vm ? { vm } : {}) });
+    const query = new URLSearchParams({ name: f.name, ...(vm ? { vm, dir } : {}) });
     xhr.upload.onprogress = e => show(e.loaded, 'Uploading');
     xhr.upload.onload = () => { show(f.size, 'Saving on PC1:'); text.textContent = `Saving ${f.name} on PC1` + (files.length > 1 ? ` (file ${i + 1} of ${files.length})` : ''); };
     xhr.onloadend = () => {
@@ -108,7 +110,7 @@ async function droppedFiles(dt) {
     if (entry.isFile) {
       const f = await new Promise((ok, no) => entry.file(ok, no));
       const parts = entry.fullPath.split('/');  // "/switch/switch.ovf": in the folder switch
-      f.vmFolder = parts.length > 2 ? parts[1] : '';
+      f.relDir = parts.slice(1, -1).join('/');
       return out.push(f);
     }
     const reader = entry.createReader();
@@ -121,7 +123,7 @@ async function droppedFiles(dt) {
 document.querySelectorAll('.upload-form input[type=file]').forEach(input => input.addEventListener('change', () => {
   const card = input.closest('[data-upload]');
   if (!input.files.length) return;
-  card ? upload(card, card.dataset.upload, [...input.files], input.form.dataset.vm) : input.form.submit();
+  card ? uploadFiles(card, card.dataset.upload, [...input.files], input.form.dataset.vm) : input.form.submit();
 }));
 // VMs: files in the list can be dragged onto a folder (or out of one, onto the list), and files from the PC
 // dropped onto a folder are uploaded into it.
@@ -214,7 +216,7 @@ document.querySelectorAll('.vmfolder[data-vm]').forEach(folder => {
     const card = folder.closest('[data-upload]');
     if (e.dataTransfer.types.includes(MOVE)) return moveTo(JSON.parse(e.dataTransfer.getData(MOVE)), folder.dataset.vm);
     const files = await droppedFiles(e.dataTransfer);
-    if (files.length) upload(card, card.dataset.upload, files, folder.dataset.vm);
+    if (files.length) uploadFiles(card, card.dataset.upload, files, folder.dataset.vm);
   });
 });
 // VM folders: edit panel (rename, description, logins), and logins that can be shown and copied.
@@ -280,7 +282,7 @@ document.querySelectorAll('.docs[data-upload], #resources[data-upload]').forEach
     e.preventDefault();
     card.classList.remove('dragging');
     const files = await droppedFiles(e.dataTransfer);
-    if (files.length) upload(card, card.dataset.upload, files);
+    if (files.length) uploadFiles(card, card.dataset.upload, files);
   });
 });
 
