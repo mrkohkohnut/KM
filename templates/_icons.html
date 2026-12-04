@@ -32,9 +32,12 @@
 </svg>
 {%- endmacro %}
 
-{# A folder's or VM's draw.io symbol (static/vendor/drawio-icons), else the line icon #}
+{# A VM's Cisco device symbol or a folder's building (static/vendor/cisco-icons), else the folder icon #}
 {% macro devicon(key, fallback='folder') -%}
-{% if key in DEVICE_ICONS %}<img class="dev" src="/static/vendor/drawio-icons/{{ key }}.png" alt="" title="{{ DEVICE_ICONS[key] }}">{% else %}{{ icon(fallback) }}{% endif %}
+{% if key in DEVICE_ICONS %}<img class="dev" src="/static/vendor/cisco-icons/{{ key }}.png" alt="" title="{{ DEVICE_ICONS[key] }}">{% else %}{{ icon(fallback) }}{% endif %}
+{%- endmacro %}
+{% macro foldericon(key) -%}
+{% if key in FOLDER_ICONS %}<img class="dev" src="/static/vendor/cisco-icons/folders/{{ key }}.png" alt="" title="{{ FOLDER_ICONS[key] }}">{% else %}{{ icon('folder') }}{% endif %}
 {%- endmacro %}
 
 {# Tag chips; with href, each one filters the list it links to #}

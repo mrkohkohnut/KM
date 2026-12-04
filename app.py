@@ -376,11 +376,16 @@ def home():
     return render_template("home.html", folders=folders, recent=recent, aars=aars, tree=explorer())
 
 
-# draw.io network symbols (static/vendor/drawio-icons, from draw.io's clip art) for folders and VM folders
-DEVICE_ICONS = {"server": "Server", "rack": "Rack server", "switch": "Switch", "router": "Router",
-                "firewall": "Firewall", "client": "Client PC", "laptop": "Laptop", "wireless": "Wireless",
-                "database": "Database", "cloud": "Cloud / internet", "camera": "Camera", "other": "Network"}
-app.jinja_env.globals["DEVICE_ICONS"] = DEVICE_ICONS
+# draw.io's Cisco symbols, drawn to PNGs in static/vendor/cisco-icons: devices for VM folders, buildings for folders
+DEVICE_ICONS = {"switch": "Switch", "l3switch": "Layer 3 switch", "router": "Router", "firewall": "Firewall",
+                "asa": "ASA", "vpn": "VPN concentrator", "server": "Server", "webserver": "Web server",
+                "directory": "Directory server / DC", "database": "Database", "client": "PC", "laptop": "Laptop",
+                "accesspoint": "Access point", "wlc": "Wireless LAN controller", "phone": "IP phone",
+                "callmanager": "Call manager / PBX", "printer": "Printer", "cloud": "Cloud / internet",
+                "other": "Appliance"}
+FOLDER_ICONS = {"building": "Building", "branch": "Branch office", "business": "Small business",
+                "government": "Government", "apartments": "Apartments"}
+app.jinja_env.globals.update(DEVICE_ICONS=DEVICE_ICONS, FOLDER_ICONS=FOLDER_ICONS)
 
 
 def clean_tags(text):
@@ -403,7 +408,7 @@ def folder_meta(fid):
     get_or_404("SELECT id FROM folders WHERE id=?", fid)
     icon = request.form.get("icon", "")
     db().execute("UPDATE folders SET icon=?, tags=? WHERE id=?",
-                 (icon if icon in DEVICE_ICONS else None, ", ".join(clean_tags(request.form.get("tags", ""))), fid))
+                 (icon if icon in FOLDER_ICONS else None, ", ".join(clean_tags(request.form.get("tags", ""))), fid))
     db().commit()
     return redirect(url_for("folder", fid=fid))
 

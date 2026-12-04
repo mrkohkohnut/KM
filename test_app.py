@@ -254,15 +254,15 @@ c.post(f"/folder/{dfid}/vm/Core switch/edit", data={"name": "Switch", "descripti
                                                     "type": "switch", "tags": "Core, cisco, Cisco"})
 assert {k: km.vm_notes(vmdir / "Switch")[k] for k in ("type", "tags")} == {"type": "switch", "tags": ["Core", "cisco"]}
 page = c.get(f"/folder/{dfid}/vms").data.decode()
-assert "drawio-icons/switch.png" in page and 'class="tag"' in page
+assert "cisco-icons/switch.png" in page and 'class="tag"' in page
 assert 'id="vm-Switch"' in c.get(f"/folder/{dfid}/vms?tag=CISCO").data.decode()
 assert 'id="vm-Switch"' not in c.get(f"/folder/{dfid}/vms?tag=edge").data.decode()
 # a folder's icon (a draw.io symbol) and tags show on Home, in the tree and in its header; Home filters by tag
-post(f"/folder/{dfid}/meta", icon="router", tags="Lab, lab ,  Cisco gear")
+post(f"/folder/{dfid}/meta", icon="branch", tags="Lab, lab ,  Cisco gear")
 home = c.get("/").data.decode()
-assert "drawio-icons/router.png" in home and "Cisco gear" in home and "Docs" in c.get("/?tag=lab").data.decode()
+assert "cisco-icons/folders/branch.png" in home and "Cisco gear" in home and "Docs" in c.get("/?tag=lab").data.decode()
 assert "No folder is tagged nothing" in c.get("/?tag=nothing").data.decode()
-post(f"/folder/{dfid}/meta", icon="../../etc", tags="")
+post(f"/folder/{dfid}/meta", icon="router", tags="")  # a device symbol is not a folder icon
 assert sqlite3.connect(km.DB_PATH).execute("SELECT icon, tags FROM folders WHERE id=?", (dfid,)).fetchone() == (None, "")
 # the page sends each file as the raw body (?name=&vm=): saved straight into place, under a hidden name until whole
 r = c.post(f"/folder/{dfid}/documents/vms?name=disk%201.vmdk&vm=Raw", data=b"R" * 5000,

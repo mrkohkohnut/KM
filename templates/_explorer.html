@@ -1,11 +1,11 @@
 {# Left-hand file tree like VS Code's Explorer. Expects: open_folder (id), current ('folder', 'doc:5', 'page:3'). #}
-{% from "_icons.html" import icon, devicon %}
+{% from "_icons.html" import icon, devicon, foldericon %}
 <nav class="explorer" aria-label="Folders and files">
     {% for f in explorer() %}
     {% set here = f.id == open_folder %}
     <details class="tree-folder" data-key="f{{ f.id }}" {% if here %}open{% endif %} style="--tint: {{ spine(f.id) }}">
       <summary>
-        <span class="twisty">{{ icon('chev') }}</span><span class="tinted">{{ devicon(f.icon) }}</span><span class="grow">{{ f.name }}</span>
+        <span class="twisty">{{ icon('chev') }}</span><span class="tinted">{{ foldericon(f.icon) }}</span><span class="grow">{{ f.name }}</span>
       </summary>
       <div class="tree-children">
         <a href="{{ url_for('folder', fid=f.id) }}" class="leaf" {% if here and current == 'folder' %}aria-current="page"{% endif %}><span class="ic-info">{{ icon('info') }}</span><span class="grow">Overview</span></a>

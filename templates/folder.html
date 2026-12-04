@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block title %}{{ folder.name }}{% endblock %}{% block layout %}inspector{% endblock %}
-{% from "_icons.html" import icon, devicon, tags %}
+{% from "_icons.html" import icon, foldericon, tags %}
 {% block crumbs %}{% with items = [(folder.name, None)] %}{% include "_crumbs.html" %}{% endwith %}{% endblock %}
 {% block tree %}{% with open_folder = folder.id, current = 'folder' %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
 {% block body %}
@@ -21,7 +21,7 @@
     {% endif %}
   </div>
   <header class="pagehead under-cover" style="--tint: {{ spine(folder.id) }}">
-    <span class="headicon">{{ devicon(folder.icon) }}</span>
+    <span class="headicon">{{ foldericon(folder.icon) }}</span>
     <div class="grow">
       <h1 class="display">{{ folder.name }}</h1>
       <p class="sub">Overview last changed {{ readme.updated_at|when }} by {{ readme.updated_by }}</p>
@@ -34,7 +34,7 @@
       <form method="post" action="{{ url_for('folder_meta', fid=folder.id) }}" class="stack">
         <fieldset class="iconpick"><legend>Icon</legend>
           <label title="Folder"><input type="radio" name="icon" value="" {{ 'checked' if not folder.icon }}>{{ icon('folder') }}</label>
-          {% for k, label in DEVICE_ICONS.items() %}<label title="{{ label }}"><input type="radio" name="icon" value="{{ k }}" {{ 'checked' if folder.icon == k }}>{{ devicon(k) }}</label>{% endfor %}
+          {% for k, label in FOLDER_ICONS.items() %}<label title="{{ label }}"><input type="radio" name="icon" value="{{ k }}" {{ 'checked' if folder.icon == k }}>{{ foldericon(k) }}</label>{% endfor %}
         </fieldset>
         <label>Tags<input name="tags" value="{{ folder.tags or '' }}" placeholder="e.g. Lab, Cisco, 2026" maxlength="400"></label>
         <button>Save</button>
