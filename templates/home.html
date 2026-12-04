@@ -24,7 +24,7 @@
     {% for f in tree if not tag or tag|lower in f.tags|taglist|map('lower') %}
     <li style="--tint: {{ spine(f.id) }}">
       <a href="{{ url_for('folder', fid=f.id) }}">
-        <span class="thumb{{ ' has-cover' if f.cover }}">{% if f.cover %}<img src="{{ f.cover }}" alt="" loading="lazy">{% else %}<span class="placeholder">{{ foldericon(f.icon) }}</span>{% endif %}</span>
+        <span class="thumb has-cover"><img src="{{ cover_of(f) }}" alt="" loading="lazy"></span>
         <span class="walltext">
           <span class="wallname"><span class="tinted">{{ foldericon(f.icon) }}</span>{{ f.name }}</span>
           <small>{{ f.doc|length }} document{{ '' if f.doc|length == 1 else 's' }}, {{ f.slides|length }} slide deck{{ '' if f.slides|length == 1 else 's' }}, {% set nv = f.vms|vm_groups(f.name)|length %}{{ nv }} VM{{ '' if nv == 1 else 's' }}</small>

@@ -5,12 +5,12 @@
 {% block body %}
 <div class="center">
   {% set nd = documents|selectattr('kind', 'equalto', 'doc')|list|length %}{% set ns = documents|selectattr('kind', 'equalto', 'slides')|list|length %}{% set nv = documents|selectattr('kind', 'equalto', 'vms')|list|vm_groups(folder.name)|length %}
-  <div class="cover{{ ' has-cover' if folder.cover }}" style="--tint: {{ spine(folder.id) }}">
-    {% if folder.cover %}<img src="{{ folder.cover }}" alt="">{% endif %}
+  <div class="cover has-cover" style="--tint: {{ spine(folder.id) }}">
+    <img src="{{ cover_of(folder) }}" alt="">
     {% if can_edit(folder.id) %}
     <div class="cover-tools">
       <form method="post" action="{{ url_for('folder_cover', fid=folder.id) }}" enctype="multipart/form-data" class="upload-form">
-        <label class="button plain" title="Or copy a picture and paste it here (Ctrl+V)">{{ icon('upload') }}{{ 'Change cover' if folder.cover else 'Add cover' }}<input type="file" name="file" accept=".png,.jpg,.jpeg,.gif,.webp" hidden></label>
+        <label class="button plain" title="Or copy a picture and paste it here (Ctrl+V)">{{ icon('upload') }}Change cover<input type="file" name="file" accept=".png,.jpg,.jpeg,.gif,.webp" hidden></label>
       </form>
       <details class="covers">
         <summary class="button plain">Colours</summary>
@@ -20,7 +20,7 @@
         </form>
       </details>
       {% if folder.cover %}
-      <form method="post" action="{{ url_for('folder_cover', fid=folder.id) }}" data-confirm="Remove the cover picture?">
+      <form method="post" action="{{ url_for('folder_cover', fid=folder.id) }}" data-confirm="Remove the cover picture? The folder gets its ready-made colour back.">
         <input type="hidden" name="remove" value="1"><button class="plain">Remove</button>
       </form>
       {% endif %}

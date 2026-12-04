@@ -630,6 +630,7 @@ def delete_page(pid):
 
 COVERS = sorted(p.stem for p in (Path(__file__).parent / "static" / "covers").glob("*.svg"))  # ready-made covers
 app.jinja_env.globals["COVERS"] = COVERS
+app.jinja_env.globals["cover_of"] = lambda f: f["cover"] or url_for("static", filename=f"covers/{COVERS[f['id'] % len(COVERS)]}.svg")
 
 
 @app.post("/folder/<int:fid>/cover")

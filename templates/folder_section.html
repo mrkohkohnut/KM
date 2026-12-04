@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ title }} – {{ folder.name }}{% endblock %}{% block layout %}page{% endblock %}
+{% block title %}{{ title }} – {{ folder.name }}{% endblock %}{% block layout %}page{{ ' wide' if section == 'vms' }}{% endblock %}
 {% block crumbs %}{% with items = [(folder.name, url_for('folder', fid=folder.id)), (title, None)] %}{% include "_crumbs.html" %}{% endwith %}{% endblock %}
 {% block tree %}{% with open_folder = folder.id, current = 'section:' ~ section %}{% include "_explorer.html" %}{% endwith %}{% endblock %}
 {% block body %}

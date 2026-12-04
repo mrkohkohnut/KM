@@ -240,16 +240,47 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') pops.forEach
 // Overview: a picture pasted anywhere on the page (outside a text box) becomes the folder's cover
 const coverForm = document.querySelector('.cover-tools .upload-form');
 if (coverForm) document.addEventListener('paste', async e => {
-  if (e.target.closest('input, textarea, [contenteditable], .ProseMirror, .section-editor')) return;
-  const pic = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
-  if (!pic) return;
+  const el = document.activeElement;
+  if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+  // a copied picture comes as a file item (Chrome, Edge and Firefox put it in items, not always in files)
+  const pic = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && /^image\/(png|jpe?g|gif|webp)$/.test(i.type))?.getAsFile();
+  if (!pic) {
+    if ([...(e.clipboardData?.types || [])].some(t => t === 'Files' || t === 'text/html'))
+      alert('There is no picture on the clipboard to use as the cover. Right-click the picture and choose Copy image (not Copy image address), or take a screenshot with Win+Shift+S, then press Ctrl+V here.');
+    return;
+  }
   e.preventDefault();
+  document.querySelector('.cover').classList.add('busy');
   const fd = new FormData();
   fd.append('file', pic, 'pasted.' + (pic.type.split('/')[1] || 'png').replace('jpeg', 'jpg'));
   const r = await fetch(coverForm.action, { method: 'POST', body: fd });
   if (!r.ok) return alert('Saving the cover failed (' + r.status + ').');
   location.reload();
 });
+// VMs on a wide screen: one folder open at a time, its files beside the list instead of below it
+const vmlist = document.querySelector('.vmlist'), wide = matchMedia('(min-width: 1280px)');
+if (vmlist) {
+  const folders = [...vmlist.querySelectorAll(':scope > .vmfolder')];
+  const fit = () => {  // the list is at least as tall as the open folder beside it
+    const open = vmlist.classList.contains('split') && folders.find(f => f.open);
+    vmlist.style.minHeight = open ? open.querySelector('.vmbody').offsetHeight + 'px' : '';
+  };
+  const layout = () => {
+    vmlist.classList.toggle('split', wide.matches && folders.length > 0);
+    if (!wide.matches) return fit();
+    const keep = folders.find(f => '#' + f.id === decodeURIComponent(location.hash)) || folders.find(f => f.open) || folders[0];
+    folders.forEach(f => { f.open = f === keep; });
+    fit();
+  };
+  folders.forEach(f => f.addEventListener('toggle', () => {
+    if (wide.matches && f.open) folders.forEach(o => { if (o !== f) o.open = false; });
+    fit();
+  }));
+  new ResizeObserver(fit).observe(vmlist);
+  folders.forEach(f => new ResizeObserver(fit).observe(f.querySelector('.vmbody')));
+  wide.addEventListener('change', layout);
+  layout();
+}
 // VM folders: edit panel (rename, description, logins), and logins that can be shown and copied.
 document.querySelectorAll('[data-editvm]').forEach(btn => btn.addEventListener('click', e => {
   e.preventDefault();  // a button in a <summary> would also open and close the folder

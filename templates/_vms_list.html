@@ -45,7 +45,7 @@
     {% endif %}
     {% if tag %}<p class="filterbar">Showing VMs tagged <span class="tag">{{ tag }}</span> <a href="{{ url_for('folder_section', fid=folder.id, section='vms') }}">Show all</a></p>{% endif %}
     {% if groups %}
-    <div class="doclist">
+    <div class="doclist vmlist">
       {% for g in groups if not tag or (g.vm and tag|lower in (g.notes.tags or [])|map('lower')) %}
       {% if g.vm %}
       <details class="vmfolder" id="vm-{{ g.vm }}" {% if edit %}data-vm="{{ g.vm }}"{% endif %} {% if not g.files %}open{% endif %}>
@@ -70,6 +70,8 @@
           </form>
           {% endif %}
         </summary>
+        <div class="vmbody">
+        <h3 class="vmbodyhead">{{ devicon(g.notes.type) }}{{ g.vm }}</h3>
         {% if edit %}
         <form method="post" action="{{ url_for('vm_edit', fid=folder.id, vm=g.vm) }}" class="vmedit" hidden>
           <label>Name<input name="name" value="{{ g.vm }}" required maxlength="100"></label>
@@ -108,6 +110,7 @@
           {% for d in g.files %}{{ filerow(d, true) }}{% else %}
           <p class="note">{{ 'Drop files here, or drag files from the list onto this folder.' if edit else 'No files yet.' }}</p>
           {% endfor %}
+        </div>
         </div>
       </details>
       {% else %}{{ filerow(g.files[0], false) }}{% endif %}
