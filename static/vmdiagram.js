@@ -116,9 +116,13 @@
     // the viewer keeps draw.io's own mouse handling switched off, so find the device under the pointer directly
     const cellAt = e => {
       const pt = mxUtils.convertPoint(graph.container, e.clientX, e.clientY);
-      let cell = graph.getCellAt(pt.x, pt.y);
-      while (cell && !folderOf(cell) && graph.model.isVertex(graph.model.getParent(cell))) cell = graph.model.getParent(cell);
-      return cell && graph.model.isVertex(cell) ? cell : null;
+      const cell = graph.getCellAt(pt.x, pt.y);
+      // a piece of a linked device (its label, a child shape) opens that device; otherwise keep the shape
+      // that was clicked, so a server inside a VLAN or zone box is picked, not the box around it
+      let up = linking ? null : cell;  // while linking, exactly the shape clicked
+      while (up && !folderOf(up) && graph.model.isVertex(graph.model.getParent(up))) up = graph.model.getParent(up);
+      const hit = folderOf(up) ? up : cell;
+      return hit && graph.model.isVertex(hit) ? hit : null;
     };
     graph.container.addEventListener('mousemove', e => {
       const cell = cellAt(e), f = folderOf(cell), target = linking ? cell : f && cell;
