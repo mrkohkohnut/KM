@@ -97,6 +97,7 @@
             <span class="rowicon file">{{ icon('folder') }}</span>
             <span class="rowtext"><span>{{ g.folder }}</span><small>{{ g.files|length }} file{{ '' if g.files|length == 1 else 's' }} · {{ g.size|filesize }}</small></span>
           </span>
+          <a class="iconbtn" href="{{ url_for('resource_folder_zip', fid=folder.id, name=g.folder) }}" title="Download {{ g.folder }} as a .zip" aria-label="Download {{ g.folder }}">{{ icon('download') }}</a>
           {% if can_edit(folder.id) %}
           <form method="post" action="{{ url_for('delete_resource_folder', fid=folder.id, name=g.folder) }}" data-confirm="Remove the folder {{ g.folder }} and its {{ g.files|length }} files from Resources?">
             <button class="iconbtn danger" title="Remove {{ g.folder }}" aria-label="Remove {{ g.folder }}">{{ icon('trash') }}</button>

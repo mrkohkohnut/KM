@@ -275,6 +275,12 @@ res = km.UPLOADS / "Docs" / "Resources"
 assert (res / "Tools" / "x.txt").read_bytes() == b"a" and (res / "Tools" / "scripts" / "x.txt").read_bytes() == b"bb"
 page = c.get(f"/folder/{dfid}").data.decode()
 assert 'class="resfolder"' in page and "2 files" in page and "scripts/x.txt" in page and "Add folder" in page
+r = c.get(f"/folder/{dfid}/resources/folder/Tools.zip")  # the whole folder, subfolders kept
+import zipfile as zf
+z = zf.ZipFile(io.BytesIO(r.get_data()))
+assert "Tools.zip" in r.headers["Content-Disposition"] and z.testzip() is None
+assert sorted(z.namelist()) == ["Tools/scripts/x.txt", "Tools/x.txt"] and z.read("Tools/scripts/x.txt") == b"bb"
+assert c.get(f"/folder/{dfid}/resources/folder/Nope.zip").status_code == 404
 post(f"/folder/{dfid}/resources/folder/Tools/delete")
 assert 'class="resfolder"' not in c.get(f"/folder/{dfid}").data.decode() and "notes.pdf" in c.get(f"/folder/{dfid}").data.decode()
 # a VMware folder (.vmx): the whole folder as <vm>.tar, network settings and all; nothing to download in an empty one

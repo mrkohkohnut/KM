@@ -6,6 +6,7 @@ Backup:  python app.py backup D:\\km-backup
 import base64
 import hashlib
 import hmac
+import io
 import html as htmllib
 import json
 import os
@@ -15,6 +16,7 @@ import sqlite3
 import sys
 import tarfile
 import time
+import zipfile
 import urllib.parse
 import urllib.request
 import zlib
@@ -1250,6 +1252,48 @@ def res_groups(resources):
 
 
 app.jinja_env.filters["res_groups"] = res_groups
+
+
+@app.route("/folder/<int:fid>/resources/folder/<name>.zip")
+def resource_folder_zip(fid, name):
+    """A Resources folder as one .zip (its subfolders kept), streamed: nothing extra is stored on PC1."""
+    files = [(f"{name}/{inside}", upload_path(r["url"])) for r in db().execute(
+        "SELECT url FROM resources WHERE folder_id=? AND kind='file' ORDER BY url", (fid,)).fetchall()
+        for top, inside in [res_folder(r["url"])] if top == name]
+    files = [(arc, p) for arc, p in files if p.is_file()]
+    if not files:
+        abort(404)
+
+    class Sink(io.RawIOBase):  # zipfile writes here; stream() hands each piece on as it is written
+        def __init__(self):
+            self.parts = []
+
+        def writable(self):
+            return True
+
+        def write(self, b):
+            self.parts.append(bytes(b))
+            return len(b)
+
+        def take(self):
+            out, self.parts = b"".join(self.parts), []
+            return out
+
+    def stream():
+        sink = Sink()
+        with zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+            for arc, p in files:
+                info = zipfile.ZipInfo.from_file(p, arc)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                with open(p, "rb") as src, z.open(info, "w", force_zip64=p.stat().st_size >= 2 ** 31) as dst:
+                    while chunk := src.read(1024 * 1024):
+                        dst.write(chunk)
+                        yield sink.take()
+                yield sink.take()
+        yield sink.take()
+
+    return app.response_class(stream(), mimetype="application/zip", headers={
+        "Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(safe_name(name))}.zip"})
 
 
 @app.post("/folder/<int:fid>/resources/folder/<name>/delete")
